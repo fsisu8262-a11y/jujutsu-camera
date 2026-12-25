@@ -149,11 +149,9 @@ const TECH=[
   {id:'shrine',k:'伏',col:'#ff4a4a',name:'영역전개 「복마어주자」',who:'료멘 스쿠나',img:'assets/sign-sukuna.webp',how:'그림처럼 두 손을 세워 검지 끝끼리 붙이고, 중지·약지는 접어서 맞대고 잠깐 유지. 목소리에 맞춰 약 12초 영역전개 컷신(붉은 하늘 → 손 클로즈업 → 잘리는 기둥 → 소용돌이 → 거대한 입 속 → 신사 → 해골 → 참격)이 나온 뒤, 핏빛 물 위 해골 섬에서 신사가 솟아올라 입을 콱 물 때마다 참격이 쏟아져요. 오른쪽 아래 「건너뛰기」로 바로 넘어갈 수 있어요.'},
   {id:'void',k:'無',col:'#6cc8ff',name:'영역전개 「무량공처」',who:'고죠 사토루',how:'검지와 중지를 펴서 서로 꼰(크로스) 채로 잠깐 유지.'},
   {id:'purple',k:'茈',col:'#c07bff',name:'허식 「자」',who:'고죠 사토루',how:'검지 하나 → 브이(검지·중지 벌리기) → 두 손가락 붙이기 → 손을 휙 튕기거나 손바닥을 펴면 발사.'},
-  {id:'red',k:'赫',col:'#ff5a4a',name:'술식반전 「혁」',who:'고죠 사토루',how:'엄지와 중지로 손가락을 딱! 튕기기(스냅).'},
   {id:'energy',k:'呪',col:'#38dcf0',name:'주력',who:'주술사 공통',how:'주먹을 꽉 쥐고 있기. 쥐고 있는 동안 푸른 주력이 타오르고, 손을 펴면 꺼져요. 양손 다 돼요.'},
   {id:'black',k:'黒',col:'#ff2a2a',name:'흑섬',who:'이타도리 유지',how:'주먹을 쥔 채 카메라 쪽으로 빠르게 뻗기. 흑섬 장면이 화면을 덮은 뒤 주먹에서 검은 번개가 터지고, 소리가 끝나는 순간 주먹으로 빨려 들어가며 끝나요.'},
   {id:'slash',k:'解',col:'#ffffff',name:'해',who:'료멘 스쿠나',how:'손바닥을 편 채 손날로 빠르게 휘두르기. 휘두른 방향으로 큰 참격이 지나가고, 잔참격이 뒤따르면서 화면이 썰려요.'},
-  {id:'boogie',k:'不',col:'#ffd23b',name:'부기우기',who:'토도 아오이',how:'박수 짝! 화면 좌우가 뒤바뀌어요.'},
 ];
 
 // ====================== 유틸 ======================
@@ -210,19 +208,18 @@ const toScr=p=>({x:V.mirror?W-(V.ox+p.x*V.dw):V.ox+p.x*V.dw, y:V.oy+p.y*V.dh});
 function drawVid(c,src){c.save();if(V.mirror){c.translate(W,0);c.scale(-1,1)}c.drawImage(src,V.ox,V.oy,V.dw,V.dh);c.restore()}
 
 // ====================== 상태 ======================
-const S={hands:[],domain:null,purple:{stage:0},banners:[],flashes:[],cracks:[],splits:[],shatters:[],black:null,aura:[],shakeA:0,shx:0,shy:0,flipCur:1,flipFrom:1,flipTarget:1,flipT:1,timers:[]};
-const G={hold:{},holdPos:{},cd:{clap:0,snap:0,punch:0,slash:0},dh:[],lastT:0,uid:0,lastPair:null};
+const S={hands:[],domain:null,purple:{stage:0},banners:[],flashes:[],cracks:[],splits:[],shatters:[],black:null,aura:[],shakeA:0,shx:0,shy:0,timers:[]};
+const G={hold:{},holdPos:{},cd:{punch:0,slash:0},lastT:0,uid:0};
 const opts={seg:true,dots:true,sound:true};
 const models={hands:null,seg:null};
 let T=0, running=false, segReady=false, stream=null, facing='user';
 const after=(s,fn)=>S.timers.push({at:T+s,fn});
 const shake=a=>{S.shakeA=Math.max(S.shakeA,a)};
 const flash=(col,a=1,dur=0.45)=>S.flashes.push({col,a,t:0,dur});
-const bfPos=B=>{const p=toScreen(B.p);return{x:clamp(p.x,W*0.16,W*0.84),y:clamp(p.y,H*0.16,H*0.84)}};
-const toScreen=p=>({x:W/2+(p.x-W/2)*S.flipCur,y:p.y});
+const bfPos=B=>{const p=B.p;return{x:clamp(p.x,W*0.16,W*0.84),y:clamp(p.y,H*0.16,H*0.84)}};
 function banner(text,col,dur=1.8){ // 술식 이름은 한자만 표시
   S.banners=S.banners.filter(b=>b.type!=='tech');S.banners.push({type:'tech',text,col,t:0,dur})}
-function pop(text,p,px,col,dur=1.1){const s=toScreen(p);S.banners.push({type:'pop',text,x:s.x,y:s.y,px,col,t:0,dur})}
+function pop(text,p,px,col,dur=1.1){S.banners.push({type:'pop',text,x:p.x,y:p.y,px,col,t:0,dur})}
 
 // ====================== 사운드 (전부 합성) ======================
 const Snd={ctx:null};
@@ -263,7 +260,6 @@ const SFX={
   zap(p=1,delay=0){for(let i=0;i<6;i++)osc({type:'square',f:rand(250,2000),f2:rand(60,400),dur:0.07,peak:0.07*p,delay:delay+i*0.028,wet:0.1})},
   impact(p=1,delay=0){osc({f:170,f2:34,dur:0.6,peak:1*p,delay});noise({type:'lowpass',f:3500,f2:90,dur:0.28,peak:0.8*p,wet:0.3,delay});noise({type:'highpass',f:5000,dur:0.05,peak:0.6*p,delay})},
   crack(p=1){noise({type:'highpass',f:3000,dur:0.04,peak:1*p,wet:0.2});noise({type:'bandpass',f:1500,Q:3,dur:0.12,peak:0.5*p,delay:0.02})},
-  clap(){noise({type:'bandpass',f:1700,Q:1.1,dur:0.13,peak:1,wet:0.45});noise({type:'bandpass',f:1150,Q:1.3,dur:0.1,peak:0.6,delay:0.011});noise({type:'bandpass',f:2200,Q:1,dur:0.09,peak:0.5,delay:0.022})},
   chime(base=880){[1,1.5,2,3].forEach((m,i)=>osc({f:base*m,dur:1.3,peak:0.1,delay:i*0.05,wet:0.7}))},
   shimmer(){[523,659,784,988,1175,1568].forEach((f,i)=>osc({f,dur:2.2,a:0.02,peak:0.07,delay:i*0.07,wet:0.8}))},
 };
@@ -443,7 +439,7 @@ function firePurple(){
       for(let j=0;j<3;j++){const kk=clamp(k*1.3-j*0.12);if(kk<=0||kk>=1)continue;c.strokeStyle=`rgba(${VIO},${(1-kk)*0.8})`;c.lineWidth=(1-kk)*30+2;c.beginPath();c.arc(p.x,p.y,easeOut(kk)*DIAG*0.9,0,TAU);c.stroke()}
       c.globalCompositeOperation='source-over'}
   }});
-  after(0.42,()=>{flash('#ffffff',1,0.7);flash('rgba(170,80,255,1)',0.5,1.2);shake(32);const s=toScreen(p);S.cracks.push({...makeCracks(s.x,s.y),t:0,dur:2.8});burst(p,120,900,VIO,{life:1.1,size:4,streak:0.04})});
+  after(0.42,()=>{flash('#ffffff',1,0.7);flash('rgba(170,80,255,1)',0.5,1.2);shake(32);S.cracks.push({...makeCracks(p.x,p.y),t:0,dur:2.8});burst(p,120,900,VIO,{life:1.1,size:4,streak:0.04})});
 }
 function autoPurple(){
   cancelPurple(true);const P=S.purple;P.hand=null;P.anchor={x:W/2,y:H*0.45};setStage(1);P.auto=true;
@@ -451,18 +447,8 @@ function autoPurple(){
 }
 
 // ====================== 단발 술식 ======================
-function redBlast(p){
-  SFX.impact(0.9);SFX.whoosh(0.4,false,0.8);SFX.zap(0.4);shake(14);flash('rgba(255,50,40,1)',0.4,0.35);
-  banner('術式反転「赫」','#ff4a4a');
-  burst(p,80,900,RED,{life:0.7,size:4,streak:0.035});burst(p,30,400,'255,200,180',{life:0.4,size:2.5});
-  addFx({layer:'fg',dur:1,draw(c,t,k){c.globalCompositeOperation='lighter';
-    const r0=Math.min(W,H)*0.09;radial(c,p.x,p.y,r0*(1+easeOut(clamp(t/0.15))*1.2)*(1-k),[[0,'#fff'],[0.3,'rgba(255,120,100,.95)'],[0.6,'rgba(255,30,30,.7)'],[1,'rgba(255,0,0,0)']]);
-    for(let j=0;j<3;j++){const kk=clamp(k*1.5-j*0.18);if(kk<=0||kk>=1)continue;c.strokeStyle=`rgba(255,${70+j*50},60,${(1-kk)*0.9})`;c.lineWidth=(1-kk)*20+2;c.beginPath();c.arc(p.x,p.y,easeOut(kk)*DIAG*0.55,0,TAU);c.stroke()}
-    if(t<0.35){c.strokeStyle=`rgba(255,180,160,${1-t/0.35})`;c.lineWidth=2;for(let i=0;i<14;i++){const a=i/14*TAU+0.2,r1=r0*1.2,r2=r1+DIAG*0.4*easeOut(t/0.35);c.beginPath();c.moveTo(p.x+Math.cos(a)*r1,p.y+Math.sin(a)*r1);c.lineTo(p.x+Math.cos(a)*r2,p.y+Math.sin(a)*r2);c.stroke()}}
-  }});
-}
 function slashAt(p,v){ // 「해」: 휘두른 방향으로 큰 참격 → 잔참격이 뒤따르고 → 화면이 결대로 어긋남
-  const l=Math.hypot(v.x,v.y)||1,d={x:v.x/l,y:v.y/l},a=Math.atan2(d.y,d.x),u=U(),sd=Math.random()<0.5?-1:1,pan=cutPan(toScreen(p).x);
+  const l=Math.hypot(v.x,v.y)||1,d={x:v.x/l,y:v.y/l},a=Math.atan2(d.y,d.x),u=U(),sd=Math.random()<0.5?-1:1,pan=cutPan(p.x);
   S.splits.push({p,d,t:0,dur:0.42,off:24});shake(15);flash('rgba(255,30,30,1)',0.2,0.16);
   if(!CutSnd.b.flurry)SFX.slash(1);CutSnd.play('arc',{gain:0.95,pan,wet:0.35});CutSnd.play('don',{gain:0.7,wet:0.25});CutSnd.play('flurry',{gain:0.55,pan:-pan*0.5,wet:0.35,delay:0.06});
   cutAt(p.x,p.y,a,DIAG*2,{w:20*u,bend:sd*0.03,hair:9,sparks:48,life:0.42,scar:0.8,grow:0.07,layer:'top'});
@@ -470,16 +456,6 @@ function slashAt(p,v){ // 「해」: 휘두른 방향으로 큰 참격 → 잔�
   after(0.17,()=>{S.shatters.push({a,off:15*u,n:7,t:0,dur:0.4});shake(9)});
   after(0.3,()=>{cutAt(p.x,p.y,a+sd*1.15,DIAG*1.5,{w:13*u,bend:-sd*0.05,ink:true,hair:6,sparks:26,life:0.32,scar:0.6,layer:'top'});CutSnd.play('arc',{gain:0.6,pan:-pan,wet:0.35,rate:1.15});CutSnd.play('ka',{gain:0.5,wet:0.2});shake(8)});
   pop('解',{x:p.x-d.y*60,y:p.y+d.x*60-40},Math.min(W,H)*0.12,'#ff3a3a',0.9);
-}
-function clap(p){
-  G.cd.clap=performance.now()+700;
-  SFX.clap();SFX.whoosh(0.32,true,0.8);SFX.chime(660);osc({f:90,f2:45,dur:0.4,peak:0.6});
-  S.flipFrom=S.flipCur;S.flipTarget=-S.flipTarget;S.flipT=0;flash('#ffffff',0.7,0.3);shake(10);
-  banner('不義遊戯','#ffd23b',1.6);
-  for(let i=0;i<70;i++){const a=rand(0,TAU),s=rand(150,800);spark(p.x,p.y,Math.cos(a)*s,Math.sin(a)*s,rand(0.4,0.9),rand(2,4.5),['255,210,60','90,220,255','255,110,190','255,255,255'][i%4],{streak:0.03})}
-  addFx({layer:'fg',dur:0.7,draw(c,t,k){c.globalCompositeOperation='lighter';
-    for(let j=0;j<2;j++){const kk=clamp(k*1.3-j*0.2);if(kk<=0||kk>=1)continue;c.strokeStyle=j?`rgba(90,220,255,${1-kk})`:`rgba(255,210,60,${1-kk})`;c.lineWidth=(1-kk)*16+2;c.beginPath();c.arc(p.x,p.y,easeOut(kk)*DIAG*0.5,0,TAU);c.stroke()}
-    radial(c,p.x,p.y,Math.min(W,H)*0.15*(1-k),[[0,'#fff'],[0.4,'rgba(255,230,140,.8)'],[1,'rgba(255,200,60,0)']]);}});
 }
 
 // ====================== 영역전개 ======================
@@ -771,7 +747,7 @@ function processHands(res,now){
     const pts=lm.map(toScr),scale=Math.max(20,d2(pts[0],pts[9]));
     const ctr={x:(pts[0].x+pts[5].x+pts[9].x+pts[13].x+pts[17].x)/5,y:(pts[0].y+pts[5].y+pts[9].y+pts[13].y+pts[17].y)/5};
     const f={};for(const k in FING)f[k]=fstate(w,FING[k]);
-    const h={pts,w,scale,size:Math.hypot(scale,d2(pts[5],pts[17])),ctr,f,t:now,vel:{x:0,y:0},speed:0,tipSpeed:0,growth:0,pinchT:0,pinchS:0,fistT:0,fistS:0,openT:0};
+    const h={pts,w,scale,size:Math.hypot(scale,d2(pts[5],pts[17])),ctr,f,t:now,vel:{x:0,y:0},speed:0,tipSpeed:0,growth:0,fistT:0,fistS:0,openT:0};
     h.pose=classify(h);outH.push(h);
   }
   const used=new Set();
@@ -783,7 +759,7 @@ function processHands(res,now){
       h.speed=Math.hypot(h.vel.x,h.vel.y)/h.scale;h.tipSpeed=best.tipSpeed*0.3+d2(h.pts[8],best.pts[8])/dt/h.scale*0.7;
       h.growth=best.growth*0.5+Math.log(h.size/best.size)/dt*0.5;
       h.sm=h.pts.map((p,j)=>({x:lerp(best.sm[j].x,p.x,0.65),y:lerp(best.sm[j].y,p.y,0.65)}));
-      for(const k of['pinchT','pinchS','fistT','fistS','openT','id'])h[k]=best[k];
+      for(const k of['fistT','fistS','openT','id'])h[k]=best[k];
     }else{h.sm=h.pts.map(p=>({x:p.x,y:p.y}));h.id=++G.uid}
   }
   prevHands=outH;S.hands=outH;gestures(outH,now);
@@ -800,7 +776,7 @@ const sukHand=h=>(h.f.index.ext||(h.f.index.st>0.85&&h.f.index.al>0.3))&&!h.f.mi
 function gestures(hs,now){
   const dt=clamp((now-G.lastT)/1000,0.005,0.2);G.lastT=now;const P=S.purple;
   const CD=S.domain;if(CD&&CD.cine&&!CD.closing&&CD.age<CD.oa||S.black)return; // 컷신·흑섬 중엔 다른 술식 잠금
-  for(const h of hs){if(d3(h.w[4],h.w[12])<0.032){h.pinchT=now;h.pinchS=h.f.middle.st}if(h.pose==='fist'){if(!h.fistS||now-h.fistT>220)h.fistS=now;h.fistT=now}if(h.pose==='open')h.openT=now}
+  for(const h of hs){if(h.pose==='fist'){if(!h.fistS||now-h.fistT>220)h.fistS=now;h.fistT=now}if(h.pose==='open')h.openT=now}
   // 영역전개 「복마어주자」: 두 손을 세워 검지 끝끼리 맞대고 중지·약지는 접기
   let sc=false,spos=null;
   if(hs.length>=2){const[a,b]=hs,s2=(a.scale+b.scale)/2;
@@ -810,26 +786,13 @@ function gestures(hs,now){
   // 영역전개 「무량공처」
   const hc=P.stage===3?null:hs.find(h=>h.pose==='cross');
   if(holdUpd('void',!!hc,dt,P.stage>0?0.9:0.55,hc?.pts[8]))openDomain('void',hc.pts[8]);
-  // 부기우기 (박수)
-  let clapped=false;
-  const notClap=h=>h.pose==='fist'||h.pose==='horns'||sukHand(h);
-  if(hs.length===2){
-    const[a,b]=hs,s=(a.scale+b.scale)/2,D=d2(a.ctr,b.ctr)/s;
-    G.dh.push([now,D]);while(G.dh.length&&now-G.dh[0][0]>450)G.dh.shift();
-    const mx=Math.max(...G.dh.map(e=>e[1])),prevD=G.dh.length>1?G.dh[G.dh.length-2][1]:D;
-    if(D<1.05&&mx>2.2&&!notClap(a)&&!notClap(b)&&now>G.cd.clap){clap(mid(a.ctr,b.ctr));clapped=true}
-    G.lastPair={t:now,D,mid:mid(a.ctr,b.ctr),closing:(prevD-D)/dt,ok:!notClap(a)&&!notClap(b)};
-  }else{
-    G.dh.length=0;const L=G.lastPair;
-    if(L&&L.ok&&now-L.t<200&&L.D<1.9&&L.closing>5&&now>G.cd.clap){clap(L.mid);clapped=true}
-    G.lastPair=null;
-  }
-  // 손가락 스냅 → 「혁」
-  for(const h of hs){if(h.pinchT&&now-h.pinchT<300&&d3(h.w[4],h.w[12])>0.06&&!h.f.middle.ext&&now>G.cd.snap&&P.stage===0&&!(h.fistT-h.fistS>250&&now-h.fistT<400&&h.pinchS<0.55)&&h.f.middle.st<h.pinchS+0.15){redBlast(mid(h.sm[4],h.sm[12]));h.pinchT=0;G.cd.snap=now+600}}
+  // 두 손이 가까이 붙었을 때(박수·합장)는 「해」로 착각하지 않게
+  if(hs.length===2){const[a,b]=hs,dd=d2(a.ctr,b.ctr)||1,ux=(b.ctr.x-a.ctr.x)/dd,uy=(b.ctr.y-a.ctr.y)/dd,va=(a.vel.x*ux+a.vel.y*uy)/a.scale,vb=(b.vel.x*ux+b.vel.y*uy)/b.scale;
+    if(dd<a.scale+b.scale||(va*vb<0&&Math.min(Math.abs(va),Math.abs(vb))>3&&Math.abs(va)>a.speed*0.75&&Math.abs(vb)>b.speed*0.75))G.nearT=now} // 붙어 있거나, 서로 마주 보고 다가오거나 멀어지는 중
   // 흑섬 (주먹 펀치): 쥐기만 하거나 움직이기만 하면 주력, 카메라 쪽으로 빠르게 뻗어 주먹이 확 커지면 흑섬 (옆으로는 아주 빠를 때만)
   for(const h of hs){if(h.fistT&&now-h.fistT<220&&h.fistT-h.fistS>100&&((h.growth>2.4&&h.growth*2.2>h.speed*0.35)||(h.speed>20&&h.fistT-h.fistS>500))&&now>G.cd.punch){blackFlash(h.ctr,h);return}}
   // 해 (손날 휘두르기)
-  if(!clapped)for(const h of hs){
+  if(now-(G.nearT||0)>600)for(const h of hs){
     if(!(h.openT&&now-h.openT<200&&h.speed>10&&now>G.cd.slash&&P.stage!==3))continue;
     const o=hs.find(x=>x!==h);
     if(o){const dx=o.ctr.x-h.ctr.x,dy=o.ctr.y-h.ctr.y,dd=Math.hypot(dx,dy),vv=Math.hypot(h.vel.x,h.vel.y);if((h.vel.x*dx+h.vel.y*dy)/(dd*vv+1e-6)>0.5&&dd<5*h.scale)continue}
@@ -891,7 +854,7 @@ function drawHands(c){
 }
 function applySplits(){
   const sp=S.splits[S.splits.length-1],k=sp.t/sp.dur,off=sp.off*(1-easeOut(k))*DPR;if(off<0.3)return;
-  const p=toScreen(sp.p),d={x:sp.d.x*Math.sign(S.flipCur||1),y:sp.d.y},n={x:-d.y,y:d.x},px=p.x*DPR,py=p.y*DPR,L=DIAG*2*DPR;
+  const p=sp.p,d=sp.d,n={x:-d.y,y:d.x},px=p.x*DPR,py=p.y*DPR,L=DIAG*2*DPR;
   tctx.setTransform(1,0,0,1,0,0);tctx.globalCompositeOperation='copy';tctx.drawImage(cv,0,0);tctx.globalCompositeOperation='source-over';
   ctx.setTransform(1,0,0,1,0,0);ctx.strokeStyle='#000';ctx.lineWidth=off*1.5;ctx.beginPath();ctx.moveTo(px-d.x*L,py-d.y*L);ctx.lineTo(px+d.x*L,py+d.y*L);ctx.stroke(); // 가장자리는 원래 그림이 받쳐 주고 잘린 틈만 검게
   for(const s of[1,-1]){ctx.save();ctx.beginPath();ctx.moveTo(px+d.x*L,py+d.y*L);ctx.lineTo(px-d.x*L,py-d.y*L);ctx.lineTo(px-d.x*L+n.x*L*s,py-d.y*L+n.y*L*s);ctx.lineTo(px+d.x*L+n.x*L*s,py+d.y*L+n.y*L*s);ctx.closePath();ctx.clip();
@@ -1323,7 +1286,7 @@ function igniteAura(a){
   burst(a.p,26,a.s*6,AURA,{life:0.6,size:3.5,streak:0.03});
   addFx({layer:'fg',dur:0.45,draw(c,t,k){c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(${AURA},${(1-k)*0.9})`;c.lineWidth=(1-k)*a.s*0.22+1;c.beginPath();c.arc(a.p.x,a.p.y,a.s*(0.6+easeOut(k)*2.6),0,TAU);c.stroke()}});
 }
-const auraLocked=now=>{const D=S.domain;return S.black||S.purple.stage>0||(D&&D.cine&&D.age<D.oa&&!D.closing)||now<G.cd.snap||now-(G.sukT||0)<700};
+const auraLocked=now=>{const D=S.domain;return S.black||S.purple.stage>0||(D&&D.cine&&D.age<D.oa&&!D.closing)||now-(G.sukT||0)<700};
 function auraUpdate(dt){
   const now=T*1000,lock=auraLocked(now),taken=new Set();
   for(const h of S.hands){
@@ -1389,7 +1352,7 @@ function drawAura(c){
 }
 
 // ====================== 루프 ======================
-const sceneT=c=>{const sx=S.flipCur;c.setTransform(DPR*sx,0,0,DPR,DPR*((W/2)*(1-sx)+S.shx),DPR*S.shy)};
+const sceneT=c=>c.setTransform(DPR,0,0,DPR,DPR*S.shx,DPR*S.shy);
 const screenT=c=>c.setTransform(DPR,0,0,DPR,0,0);
 function update(dt){
   for(let i=S.timers.length-1;i>=0;i--)if(T>=S.timers[i].at){const fn=S.timers[i].fn;S.timers.splice(i,1);fn()}
@@ -1397,7 +1360,6 @@ function update(dt){
   for(let i=FX.length-1;i>=0;i--){FX[i].t+=dt;if(FX[i].t>=FX[i].dur)FX.splice(i,1)}
   for(const arr of[S.banners,S.flashes,S.cracks,S.splits,S.shatters])for(let i=arr.length-1;i>=0;i--){arr[i].t+=dt;if(arr[i].t>=arr[i].dur)arr.splice(i,1)}
   S.shakeA*=Math.exp(-dt*7);S.shx=rand(-1,1)*S.shakeA;S.shy=rand(-1,1)*S.shakeA;
-  if(S.flipT<1){S.flipT=Math.min(1,S.flipT+dt/0.32);S.flipCur=lerp(S.flipFrom,S.flipTarget,0.5-Math.cos(Math.PI*S.flipT)/2)}
   domainUpdate(dt);purpleUpdate(dt);blackUpdate();auraUpdate(dt);
 }
 function render(dt){
@@ -1406,7 +1368,7 @@ function render(dt){
   const D=S.domain;
   if(D&&D.cine&&D.age<D.oa&&!D.closing){renderCine(c,D);if(S.splits.length)applySplits();screenT(c);drawFlashes(c);c.fillStyle='#000';c.fillRect(0,0,W,H*0.055);c.fillRect(0,H*0.945,W,H);return}
   const B=S.black;if(B&&INK&&B.t<BF.burst){bfClip(c,B);return}
-  if(video.readyState>=2&&S.shakeA>0.6&&S.flipT>=1){const x=S.shx,y=S.shy;S.shx=S.shy=0;sceneT(c);drawVid(c,video);S.shx=x;S.shy=y} // 흔들릴 때 가장자리 빈틈 메우기
+  if(video.readyState>=2&&S.shakeA>0.6){screenT(c);drawVid(c,video)} // 흔들릴 때 가장자리 빈틈 메우기
   sceneT(c);if(video.readyState>=2)drawVid(c,video);if(D)drawDomain(c,D,dt);drawFx(c,'bg');drawParts(c,'bg');if(D&&segReady&&opts.seg)drawPerson(c,D);
   sceneT(c);drawAura(c);drawPurple(c,dt);drawFx(c,'fg');drawParts(c,'fg');if(opts.dots&&!B)drawHands(c);
   if(S.splits.length)applySplits();if(S.shatters.length)applyShatter();
@@ -1513,11 +1475,9 @@ function trigger(id){
   if(id==='shrine')openDomain('shrine',c);
   else if(id==='void')openDomain('void',c);
   else if(id==='purple')autoPurple();
-  else if(id==='red')redBlast(c);
   else if(id==='black')blackFlash(c);
   else if(id==='energy'){S.aura=S.aura.filter(a=>!a.auto);S.aura.push({auto:T+3.5,p:{x:W/2,y:H*0.62},s:Math.min(W,H)*0.21,k:0,lit:false,born:T,seen:T,lean:0,len:1,ph:0,emb:0,hull:null})}
   else if(id==='slash')slashAt(c,{x:1,y:rand(-0.6,0.6)});
-  else if(id==='boogie')clap(c);
 }
 $('techList').onclick=e=>{const b=e.target.closest('button[data-t]');if(!b)return;sheet.classList.remove('open');setTimeout(()=>trigger(b.dataset.t),250)};
 
@@ -1545,7 +1505,7 @@ $('recClose').onclick=()=>{$('recView').hidden=true;$('recVid').pause()};
 
 // ====================== 시작 ======================
 addEventListener('resize',resize);resize();
-document.fonts?.load?.(`800 40px "Shippori Mincho B1"`,'領域展開伏魔御廚子無量空処虚式茈蒼赫黒閃呪力解不義遊戯術式順転反');
+document.fonts?.load?.(`800 40px "Shippori Mincho B1"`,'領域展開伏魔御廚子無量空処虚式茈蒼赫黒閃呪力解術式順転反');
 requestAnimationFrame(frame);
 loadModels();
 window.JJ={S,G,trigger,models,opts,get hands(){return S.hands}};
