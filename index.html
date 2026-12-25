@@ -146,7 +146,7 @@ const HAND_URL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/
 const SEG_URL='https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 
 const TECH=[
-  {id:'shrine',k:'伏',col:'#ff4a4a',name:'영역전개 「복마어주자」',who:'료멘 스쿠나',img:'assets/sign-sukuna.webp',how:'그림처럼 두 손을 세워 검지 끝끼리 붙이고, 중지·약지는 접어서 맞대고 잠깐 유지. 목소리에 맞춰 약 12초 영역전개 컷신(붉은 하늘 → 손 클로즈업 → 탑 → 소용돌이 → 거대한 입 → 신사)이 나온 뒤, 주변이 검게 변하며 신사가 나타나요. 오른쪽 아래 「건너뛰기」로 바로 넘어갈 수 있어요.'},
+  {id:'shrine',k:'伏',col:'#ff4a4a',name:'영역전개 「복마어주자」',who:'료멘 스쿠나',img:'assets/sign-sukuna.webp',how:'그림처럼 두 손을 세워 검지 끝끼리 붙이고, 중지·약지는 접어서 맞대고 잠깐 유지. 목소리에 맞춰 약 12초 영역전개 컷신(붉은 하늘 → 손 클로즈업 → 탑 → 소용돌이 → 거대한 입 → 신사)이 나온 뒤, 핏빛 물 위 해골 섬에서 신사가 솟아올라 입을 벌리고 콱 물어요. 오른쪽 아래 「건너뛰기」로 바로 넘어갈 수 있어요.'},
   {id:'void',k:'無',col:'#6cc8ff',name:'영역전개 「무량공처」',who:'고죠 사토루',how:'검지와 중지를 펴서 서로 꼰(크로스) 채로 잠깐 유지.'},
   {id:'purple',k:'茈',col:'#c07bff',name:'허식 「자」',who:'고죠 사토루',how:'검지 하나 → 브이(검지·중지 벌리기) → 두 손가락 붙이기 → 손을 휙 튕기거나 손바닥을 펴면 발사.'},
   {id:'red',k:'赫',col:'#ff5a4a',name:'술식반전 「혁」',who:'고죠 사토루',how:'엄지와 중지로 손가락을 딱! 튕기기(스냅).'},
@@ -170,15 +170,15 @@ const KF='"Shippori Mincho B1","Noto Serif JP","Hiragino Mincho ProN","Yu Mincho
 // ====================== 캔버스 ======================
 const cv=$('cv'), ctx=cv.getContext('2d');
 const mk=()=>{const c=document.createElement('canvas');return [c,c.getContext('2d')]};
-const [personCv,pctx]=mk(), [maskCv,mctx]=mk(), [tmpCv,tctx]=mk(), [inkCv,ictx]=mk(), [glowCv,gwctx]=mk(), [boltCv,bgctx]=mk(), [handMask,hmctx]=mk(), [shrineCv,sctx]=mk();
+const [personCv,pctx]=mk(), [maskCv,mctx]=mk(), [tmpCv,tctx]=mk(), [inkCv,ictx]=mk(), [glowCv,gwctx]=mk(), [boltCv,bgctx]=mk(), [handMask,hmctx]=mk();
 const [gradeCv,gctx]=mk(), [gtmpCv,gtctx]=mk(), [rimCv,rctx]=mk(); // 컷신용 (해상도 낮춰서 가볍게)
 let GDPR=1;
 const video=document.createElement('video');
 video.playsInline=true; video.muted=true; video.setAttribute('playsinline',''); video.setAttribute('muted','');
 let W=1,H=1,DPR=1,DIAG=1;
-const ASSET={shrine:'assets/shrine.webp',voice:'assets/sukuna-domain.mp3',black:'assets/black-flash.mp3',ink:'assets/black-flash-ink.json',flame:'assets/cursed-flame.webp'};
+const ASSET={shrine:'assets/shrine.webp',parts:'assets/shrine-parts.webp',voice:'assets/sukuna-domain.mp3',black:'assets/black-flash.mp3',ink:'assets/black-flash-ink.json',flame:'assets/cursed-flame.webp'};
 const SHRINE_CUE=7.1; // 소리 속 큰 울림(약 7.1초)에 맞춰 신사 등장
-const shrineImg=new Image();shrineImg.onload=()=>{buildShrine();buildShrineMono()};shrineImg.src=ASSET.shrine;
+const shrineImg=new Image();shrineImg.onload=()=>buildShrineMono();shrineImg.src=ASSET.shrine;
 let voiceBytes=null,voiceBuf=null,voiceEl=null;
 fetch(ASSET.voice).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(b=>{voiceBytes=b;decodeVoice()}).catch(()=>{voiceEl=new Audio(ASSET.voice);voiceEl.preload='auto'});
 function decodeVoice(){if(!Snd.ctx||!voiceBytes||voiceBuf)return;Snd.ctx.decodeAudioData(voiceBytes.slice(0)).then(b=>{voiceBuf=b}).catch(e=>console.warn('voice',e))}
@@ -191,13 +191,20 @@ const V={ox:0,oy:0,dw:1,dh:1,mirror:true};
 
 function resize(){
   DPR=Math.min(window.devicePixelRatio||1,perf.cap); W=innerWidth; H=innerHeight; DIAG=Math.hypot(W,H);
-  for(const c of [cv,personCv,tmpCv,inkCv,shrineCv]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR);}
+  for(const c of [cv,personCv,tmpCv,inkCv]){c.width=Math.round(W*DPR);c.height=Math.round(H*DPR);}
   GDPR=Math.min(DPR,1.25);for(const c of [gradeCv,gtmpCv,rimCv]){c.width=Math.round(W*GDPR);c.height=Math.round(H*GDPR);}
   buildShrine(); initStars(); if(S.black)S.black.k=-1;
 }
 function updCover(){
   const vw=video.videoWidth||1280, vh=video.videoHeight||720, s=Math.max(W/vw,H/vh);
   V.dw=vw*s; V.dh=vh*s; V.ox=(W-V.dw)/2; V.oy=(H-V.dh)/2;
+  const z=pullBack();if(z<0.999){V.ox=W/2+(V.ox-W/2)*z;V.oy=H+(V.oy-H)*z;V.dw*=z;V.dh*=z}
+}
+// 복마어주자 안에서는 카메라가 뒤로 빠지듯 나를 작게 → 뒤의 신사가 보이게. 머리 위치를 보고 정함
+function pullBack(){
+  const D=S.domain;if(!D||D.kind!=='shrine'||D.age<D.oa&&!D.closing){S.zoom=1;return 1}
+  if(segReady&&opts.seg&&maskBox&&D.age-D.oa>0.15&&!D.closing){const top=V.oy+maskBox.y0*V.dh,wd=(maskBox.x1-maskBox.x0)*V.dw,q=clamp(Math.min(H*(W>H?0.5:0.53)/Math.max(H-top,1),W*(W>H?0.42:0.6)/Math.max(wd,1)),0.56,1);if(!D.zT)D.zT=q;else if(Math.abs(q-D.zT)>0.06)D.zT+=(q-D.zT)*0.012}
+  const k=D.closing?1-clamp(D.closing/0.35):1,to=D.zT&&opts.seg?lerp(1,D.zT,k):1;S.zoom=lerp(S.zoom||1,to,D.closing?0.4:0.09);return S.zoom;
 }
 const toScr=p=>({x:V.mirror?W-(V.ox+p.x*V.dw):V.ox+p.x*V.dw, y:V.oy+p.y*V.dh});
 function drawVid(c,src){c.save();if(V.mirror){c.translate(W,0);c.scale(-1,1)}c.drawImage(src,V.ox,V.oy,V.dw,V.dh);c.restore()}
@@ -476,54 +483,127 @@ function domainUpdate(dt){
     if(D.age<D.oa)return;if(!$('bSkip').hidden){$('bSkip').hidden=true;$('bEnd').hidden=false;document.body.classList.remove('cine')}}
   if(D.age<D.oa){if(Math.random()<0.9){const a=rand(0,TAU),R=rand(80,200),life=0.3,col=D.kind==='shrine'?'255,60,40':'140,200,255';spark(D.x+Math.cos(a)*R,D.y+Math.sin(a)*R,-Math.cos(a)*R/life,-Math.sin(a)*R/life,life,rand(1.5,3),col,{drag:1,streak:0.05})}return}
   if(D.kind==='shrine'){
+    mouthUpdate(D);
     if(D.age>D.oa+1.2){D.slashT-=dt;if(D.slashT<=0){D.slashT=rand(0.08,0.24);domainSlash(Math.random()<0.18)}}
     D.emb+=dt*38;while(D.emb>1){D.emb--;spark(rand(0,W),H+10,rand(-20,20),rand(-70,-190),rand(2.5,5),rand(1,2.6),Math.random()<0.5?'255,80,40':'255,150,60',{drag:0.998,layer:'bg'})}
   }else{
     D.emb+=dt*14;while(D.emb>1){D.emb--;spark(rand(0,W),rand(0,H),rand(-10,10),rand(-30,-5),rand(1.5,3),rand(0.8,2),Math.random()<0.6?'170,215,255':'255,255,255',{drag:0.99})}
   }
 }
-// 신사 실루엣 (오리지널 디자인) — 크기 바뀔 때 한 번만 그려 둠
-function shrineLayout(){const SW=Math.min(W*1.02,H*0.62),u=SW/104;return{cx:W/2,y0:H*0.7,u,SW}}
+// ====================== 복마어주자: 신사 장면 ======================
+// 신사 그림을 건물·위턱·아래턱·해골로 나눠 둔 것: [파일 속 x, y, 원본 그림 속 x0, y0, x1, y1] (파일은 원본의 2배 크기)
+const SHP={base:[0,0,0,0,666,564],cu:[0,1132,229,201,434,319],cl:[414,1132,227,373,436,460],lu:[836,1132,110,240,200,334],ll:[1020,1132,112,359,189,433],ru:[0,1372,463,240,552,333],rl:[182,1372,473,359,551,448],s0:[342,1372,60,380,228,540],s1:[682,1372,222,444,434,564],s2:[0,1696,404,412,592,562]};
+const SH_EYES=[[134,457],[193,440],[165,478],[441,452],[514,483],[460,502],[479,499],[333,493]];
 const shrineReady=()=>shrineImg.complete&&shrineImg.naturalWidth>0;
-function shrinePlace(){const ar=(shrineImg.naturalWidth||666)/(shrineImg.naturalHeight||564),w=Math.min(W*1.2,H*0.7*ar);return{cx:W/2,cy:H*0.42,w,h:w/ar}}
+let shrineArt=null,smokeRed=null,smokeAsh=null;const [isleCv,isctx]=mk(),[foreCv,fgctx]=mk(),[reflCv,rfctx]=mk(),[haloCv,hlctx]=mk();
+const partsImg=new Image();partsImg.onload=()=>{ // 장면 조명에 맞게 색을 한 번만 입혀 둠: 지붕은 차갑고 어둡게, 아래는 핏빛
+  const [cv2,x]=mk();cv2.width=partsImg.naturalWidth;cv2.height=partsImg.naturalHeight;x.drawImage(partsImg,0,0);x.globalCompositeOperation='multiply';
+  const g=x.createLinearGradient(0,0,0,1128);g.addColorStop(0,'#6f6a86');g.addColorStop(0.3,'#a58f9c');g.addColorStop(0.62,'#e8c4bc');g.addColorStop(0.8,'#c98a80');g.addColorStop(1,'#8c4a44');x.fillStyle=g;x.fillRect(0,0,1332,1130);
+  x.fillStyle='#ecccc6';x.fillRect(0,1130,1332,240);x.fillStyle='#ecccc6';x.fillRect(0,1370,342,240);x.fillStyle='#b98d84';x.fillRect(342,1370,990,330);x.fillRect(0,1694,1332,400);
+  x.globalCompositeOperation='destination-in';x.drawImage(partsImg,0,0);shrineArt=cv2;buildShrine();
+};partsImg.src=ASSET.parts;
+function makeSmoke(col){ // 뭉게뭉게 연기 한 덩이
+  const n=192,[cv2,x]=mk(),src=makeNoise(n).getContext('2d').getImageData(0,0,n,n);cv2.width=cv2.height=n;const d=src.data;
+  for(let i=0;i<n*n;i++){const u=(i%n)/n*2-1,v=Math.floor(i/n)/n*2-1,r=Math.hypot(u,v),a=clamp((d[i*4]/255-0.34)*2.1)*Math.pow(clamp(1-r),1.1);d[i*4]=col[0];d[i*4+1]=col[1];d[i*4+2]=col[2];d[i*4+3]=a*255}
+  x.putImageData(src,0,0);return cv2;
+}
+function puff(c,im,x,y,w,h,rot,a){if(a<=0.004||!im)return;c.save();c.globalAlpha*=clamp(a);c.translate(x,y);c.rotate(rot);c.drawImage(im,-w/2,-h/2,w,h);c.restore()}
+// 배치: base = 신사가 딛고 선 땅, wl = 해골 섬이 물에 닿는 선
+function shrinePlace(){const ar=666/564,w=Math.min(W*1.3,H*0.9*ar),h=w/ar,base=Math.max(H*0.62,h*0.885+H*0.015),wl=base+h*0.17;return{cx:W/2,w,h,s:w/666,base,wl,x0:W/2-w/2,y0:base-h*0.885}}
+function skull(c,k,x,y,s,flip,rot){const A=SHP[k],w=A[4]-A[2],h=A[5]-A[3];c.save();c.translate(x,y);c.rotate(rot);c.scale(flip?-s:s,s);c.drawImage(shrineArt,A[0],A[1],w*2,h*2,-w/2,-h/2,w,h);c.restore()}
 function buildShrine(){
-  const c=sctx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,shrineCv.width,shrineCv.height);c.setTransform(DPR,0,0,DPR,0,0);
-  if(shrineReady()){const L=shrinePlace();c.shadowColor='rgba(255,25,10,.8)';c.shadowBlur=Math.max(14,L.w*0.05)*DPR;c.drawImage(shrineImg,L.cx-L.w/2,L.cy-L.h/2,L.w,L.h);c.shadowBlur=0;return}
-  const {cx,y0,u}=shrineLayout(),U=v=>v*u;
-  const roof=(y,w,h)=>{c.beginPath();c.moveTo(cx-w/2,y-h*0.34);c.quadraticCurveTo(cx-w*0.45,y+h*0.06,cx-w*0.36,y);c.lineTo(cx+w*0.36,y);c.quadraticCurveTo(cx+w*0.45,y+h*0.06,cx+w/2,y-h*0.34);
-    c.quadraticCurveTo(cx+w*0.3,y-h*0.42,cx+w*0.16,y-h);c.lineTo(cx-w*0.16,y-h);c.quadraticCurveTo(cx-w*0.3,y-h*0.42,cx-w/2,y-h*0.34);c.closePath();
-    const g=c.createLinearGradient(0,y-h,0,y);g.addColorStop(0,'#24070a');g.addColorStop(1,'#060101');c.fillStyle=g;c.fill();c.strokeStyle='rgba(255,70,45,.55)';c.lineWidth=Math.max(1,w*0.006);c.stroke();
-    c.fillStyle='#2b0a0b';c.fillRect(cx-w*0.36,y-h*0.07,w*0.72,h*0.07)};
-  const horn=(x,y,s,sz)=>{c.beginPath();c.moveTo(x-s*U(1.6)*sz,y);c.quadraticCurveTo(x+s*U(9)*sz,y-U(1.5)*sz,x+s*U(13)*sz,y-U(15)*sz);c.quadraticCurveTo(x+s*U(6)*sz,y-U(5)*sz,x+s*U(1.4)*sz,y-U(2.4)*sz);c.closePath();
-    const g=c.createLinearGradient(x,y,x+s*U(13)*sz,y-U(15)*sz);g.addColorStop(0,'#5a1d18');g.addColorStop(1,'#efe2d0');c.fillStyle=g;c.fill()};
-  const tri=(x1,y1,x2,y2,x3,y3)=>{c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.lineTo(x3,y3);c.closePath();c.fill()};
-  for(let i=0;i<3;i++){c.fillStyle=i%2?'#180506':'#0f0304';const w=U(58-i*7);c.fillRect(cx-w,y0-U(2.2)*(i+1),w*2,U(2.3))}
-  const base=y0-U(6.6);
-  c.fillStyle='#0b0203';c.fillRect(cx-U(37),base-U(28),U(74),U(28));
-  const mg=c.createRadialGradient(cx,base-U(12),U(2),cx,base-U(12),U(20));mg.addColorStop(0,'#ff6a2a');mg.addColorStop(0.35,'#c3120f');mg.addColorStop(1,'#2a0000');c.fillStyle=mg;c.fillRect(cx-U(15),base-U(25),U(30),U(23));
-  c.fillStyle='#e6d3c0';for(let i=0;i<7;i++){const x=cx-U(15)+(i+0.5)*U(30)/7;tri(x-U(2),base-U(25),x+U(2),base-U(25),x,base-U(25)+U(i%2?4.5:7));tri(x-U(2),base-U(2),x+U(2),base-U(2),x,base-U(2)-U(i%2?4:6))}
-  c.fillStyle='#1d0607';for(const o of[-34,-25,25,34,-18.5,18.5])c.fillRect(cx+U(o)-U(1.6),base-U(28),U(3.2),U(28));
-  roof(base-U(28),U(104),U(17));
-  c.fillStyle='#0b0203';c.fillRect(cx-U(24),base-U(58),U(48),U(14));
-  c.fillStyle='rgba(255,70,35,.75)';for(let k=-2;k<=2;k++)c.fillRect(cx+U(k*8)-U(1),base-U(55),U(2),U(8));
-  horn(cx-U(33),base-U(50),-1,1.3);horn(cx+U(33),base-U(50),1,1.3);
-  roof(base-U(58),U(72),U(14));
-  c.fillStyle='#0b0203';c.fillRect(cx-U(11),base-U(80),U(22),U(9));
-  roof(base-U(80),U(40),U(10));
-  c.fillStyle='#160405';c.fillRect(cx-U(0.8),base-U(97),U(1.6),U(8));c.beginPath();c.arc(cx,base-U(97),U(1.8),0,TAU);c.fill();
-  horn(cx-U(8),base-U(88),-1,0.8);horn(cx+U(8),base-U(88),1,0.8);
-  for(const side of[-1,1]){const bx=cx+side*U(47);let n=0;for(let row=0;row<5;row++){const cnt=6-row;for(let i=0;i<cnt;i++){n++;const x=bx+(i-(cnt-1)/2)*U(3.6)+Math.sin(n*12.9)*U(0.6),y=y0-U(1.6)-row*U(2.9);
-    c.fillStyle='#a88c7c';c.beginPath();c.ellipse(x,y,U(1.8),U(1.55),0,0,TAU);c.fill();c.fillRect(x-U(1),y+U(0.8),U(2),U(1.1));
-    c.fillStyle='#1a0404';c.beginPath();c.ellipse(x-U(0.65),y,U(0.45),U(0.55),0,0,TAU);c.ellipse(x+U(0.65),y,U(0.45),U(0.55),0,0,TAU);c.fill()}}}
+  if(!shrineArt||W<2)return;const L=shrinePlace(),mg=W*0.1; // 좌우로 조금 넉넉하게
+  L.mg=mg;
+  const prep=(cv2,x,y0,y1)=>{cv2.width=Math.ceil((W+mg*2)*DPR);cv2.height=Math.max(1,Math.ceil((y1-y0)*DPR));x.setTransform(DPR,0,0,DPR,mg*DPR,-y0*DPR);x.imageSmoothingQuality='high'};
+  // 해골 섬: 뒤에서 앞으로 여섯 줄
+  const c=isctx,top=L.base-L.h*0.13;isleCv.y0=top;prep(isleCv,c,top,L.wl+2);
+  for(let r=0;r<5;r++){const f=r/4,hw=L.w*lerp(0.40,0.64,f),k=L.s*lerp(0.62,1.02,f),n=Math.ceil(hw*2/(132*k)),yy=lerp(L.base+L.h*0.005,L.wl-L.h*0.035,f);
+    c.fillStyle='#0a0305';c.beginPath();c.ellipse(L.cx,yy+L.h*0.085,hw*1.02,L.h*0.09,0,0,TAU);c.fill();
+    c.globalCompositeOperation='source-atop';c.fillStyle='rgba(10,1,4,.34)';c.fillRect(-mg,top,W+mg*2,L.wl-top+4);c.globalCompositeOperation='source-over';
+    for(let i=0;i<=n;i++){const u=i/n*2-1,j=r*31+i;if(r<1&&Math.abs(u)<0.5)continue;skull(c,hsh(j,2)<0.5?'s0':'s2',L.cx+u*hw+(hsh(j,3)-0.5)*34*k,yy+u*u*L.h*0.05+(hsh(j,4)-0.5)*18*k,k*(0.85+hsh(j,5)*0.3),hsh(j,6)<0.5,(hsh(j,7)-0.5)*0.45)}}
+  c.globalCompositeOperation='source-atop';let g=c.createLinearGradient(0,L.base-L.h*0.05,0,L.wl);g.addColorStop(0,'rgba(20,2,5,0)');g.addColorStop(0.75,'rgba(20,1,4,.28)');g.addColorStop(1,'rgba(20,1,4,.85)');c.fillStyle=g;c.fillRect(-mg,top,W+mg*2,L.wl-top+4);
+  g=c.createRadialGradient(L.cx,L.base-L.h*0.1,L.w*0.05,L.cx,L.base,L.w*0.62);g.addColorStop(0,'rgba(255,60,30,.22)');g.addColorStop(0.5,'rgba(60,0,4,.06)');g.addColorStop(1,'rgba(6,0,2,.6)');c.fillStyle=g;c.fillRect(-mg,top,W+mg*2,L.wl-top+4);c.globalCompositeOperation='source-over';
+  // 앞쪽 양옆 해골 더미 (가까워서 크고 어두움)
+  const q=fgctx,fs=Math.max(L.s*1.25,Math.min(W,H)/560),fw=Math.min(W*0.24,L.w*0.4),fh=Math.min(H*0.17,L.h*0.42),ft=H-fh-fs*70,fy=ft-fs*110;foreCv.y0=fy;prep(foreCv,q,fy,H);
+  for(let r=0;r<4;r++){q.globalCompositeOperation='source-atop';q.fillStyle='rgba(10,1,4,.42)';q.fillRect(-mg,fy,W+mg*2,H-fy);q.globalCompositeOperation='source-over';
+    for(const sd of[-1,1])for(let i=0;i<3;i++){const j=r*17+i*5+(sd>0?70:0),u=(i+hsh(j,11)*0.5)/2.7,x=sd<0?-mg*0.4+u*fw:W+mg*0.4-u*fw,y=ft+Math.pow(u,1.4)*fh*0.95+r*fs*66+(hsh(j,16)-0.5)*fs*20;skull(q,hsh(j,12)<0.5?'s0':'s2',x,y,fs*(0.9+hsh(j,13)*0.35),hsh(j,14)<0.5,(hsh(j,15)-0.5)*0.6)}}
+  q.globalCompositeOperation='source-atop';g=q.createLinearGradient(0,ft-fs*60,0,H);g.addColorStop(0,'rgba(60,4,10,.18)');g.addColorStop(0.5,'rgba(20,1,5,.5)');g.addColorStop(1,'rgba(6,0,2,.88)');q.fillStyle=g;q.fillRect(-mg,fy,W+mg*2,H-fy);q.globalCompositeOperation='source-over';
+  const RS=0.42;reflCv.width=Math.ceil(W*RS);reflCv.height=Math.max(1,Math.ceil(L.wl*RS));
+}
+// --- 입 움직임: 숨 쉬듯 벌렁이다가, 크게 벌리고 콱 문다
+function mouthOpen(D,delay,ph){
+  const t=D.age-D.oa,M=D.mouth,rest=(0.84+0.09*Math.sin(D.age*1.9+ph))*easeOut(clamp((t-1.75)/0.5)),p=D.age-M.t0-delay;
+  if(p<0||p>1.3)return rest;
+  if(p<0.45)return lerp(rest,1.16,easeOut(p/0.45))+0.018*Math.sin(p*95)*(p/0.45);
+  if(p<0.53)return lerp(1.16,0,(p-0.45)/0.08);
+  if(p<0.74)return 0;
+  return lerp(0,rest,easeOut((p-0.74)/0.56));
+}
+function mouthUpdate(D){
+  const M=D.mouth||(D.mouth={t0:-99,next:D.oa+1.75,hit:true,bite:-99});
+  if(D.age>=M.next){M.t0=D.age;M.hit=false;M.next=D.age+rand(3.3,4.8);SFX.whoosh(0.45,true,0.5);osc({f:58,f2:96,dur:0.45,peak:0.4,wet:0.4})}
+  if(!M.hit&&D.age-M.t0>=0.52){M.hit=true;M.bite=D.age;SFX.boom(0.26);noise({type:'highpass',f:2600,f2:1200,dur:0.09,peak:0.3,wet:0.25});osc({f:210,f2:60,dur:0.16,peak:0.36,wet:0.2});shake(15);for(let i=0;i<4;i++)domainSlash(i===0);
+    const L=shrinePlace();for(let i=0;i<26;i++){const a=rand(0,TAU),v=rand(60,340);spark(L.cx+rand(-60,60)*L.s,L.y0+370*L.s,Math.cos(a)*v,Math.sin(a)*v*0.6,rand(0.4,0.9),rand(1,2.6),Math.random()<0.5?'255,80,50':'255,190,150',{drag:0.95,layer:'bg',streak:0.03})}}
+}
+function jaw(c,k,ys,d,upper){ // 잇몸은 늘어나고 이빨은 그대로 움직임
+  const A=SHP[k],w=A[4]-A[2],y0=A[3],y1=A[5],part=(a,b,da,db)=>c.drawImage(shrineArt,A[0],A[1]+(a-y0)*2,w*2,(b-a)*2,A[2],da,w,db-da);
+  if(upper){part(y0,ys,y0,ys+d+0.4);part(ys,y1,ys+d,y1+d)}else{part(ys,y1,ys-d-0.4,y1);part(y0,ys,y0-d,ys-d)}
+}
+function drawShrineBody(c,L,D,dx,dy){
+  const s=L.s;c.save();c.translate(L.x0+dx,L.y0+dy);c.scale(s,s);
+  if(!shrineArt){if(shrineReady())c.drawImage(shrineImg,0,0,666,564);c.restore();return}
+  c.drawImage(shrineArt,0,0,1332,1128,0,0,666,564);
+  const m=1-mouthOpen(D,0,0),l=1-mouthOpen(D,0.09,1.3),r=1-mouthOpen(D,0.16,2.4),heat=0.55+0.45*Math.sin(D.age*3.1)*Math.sin(D.age*1.3)+(D.age-D.mouth.t0<0.5?0.5:0);
+  c.save();c.beginPath();c.rect(230,215,204,232);c.clip();c.globalCompositeOperation='lighter';radial(c,331,325,120,[[0,`rgba(255,70,24,${0.55*heat})`],[0.4,`rgba(190,14,10,${0.42*heat})`],[1,'rgba(80,0,0,0)']]);c.restore();
+  jaw(c,'lu',286,l*21,true);jaw(c,'ll',406,l*19,false);jaw(c,'ru',286,r*21,true);jaw(c,'rl',408,r*19,false);
+  jaw(c,'cl',431,m*50,false);jaw(c,'cu',256,m*60,true);
+  c.globalCompositeOperation='lighter';SH_EYES.forEach(([x,y],i)=>{const a=clamp(0.5+0.6*Math.sin(D.age*(1.1+hsh(i,5))+i*2.1));if(a>0.03)radial(c,x,y,9,[[0,`rgba(255,70,40,${0.9*a})`],[0.3,`rgba(255,20,10,${0.45*a})`],[1,'rgba(160,0,0,0)']])});
+  c.restore();
 }
 function drawShrineScene(c,D,dt){
-  const t=D.age-D.oa,k=clamp(t/1.1),L=shrineReady()?shrinePlace():{cx:W/2,cy:H*0.45,w:W,h:H*0.5};
+  const t=D.age-D.oa,L=shrinePlace(),mg=W*0.1;if(!D.mouth)mouthUpdate(D);
+  if(!smokeRed&&NOISE){smokeRed=makeSmoke([120,14,16]);smokeAsh=makeSmoke([14,3,6])}
+  const up=easeOut(clamp((t-0.1)/1.6)),sink=D.closing?easeIn(clamp(D.closing/1)):0,k=up*(1-sink),rise=(1-k)*L.h*1.02,jit=(t<1.6||D.closing)?(1-k)*5+0.6:0,jx=rand(-jit,jit);
+  const box=segReady&&maskScr();S.par=lerp(S.par||0,box?clamp(((box.x0+box.x1)/2-W/2)/W,-0.4,0.4):0,1-Math.exp(-dt*4)); // 내가 움직이면 뒤 풍경이 거리만큼 따로 움직임
+  const P=z=>-S.par*W*z,pulse=0.85+Math.sin(D.age*2.2)*0.15,bite=clamp(1-(D.age-D.mouth.bite)/0.5);
+  // 하늘
   c.fillStyle='#000';c.fillRect(-W,-H,W*3,H*3);
-  const pulse=0.85+Math.sin(D.age*2.2)*0.15;
-  radial(c,L.cx,L.cy+L.h*0.1,L.w*0.8,[[0,`rgba(150,0,0,${0.45*pulse})`],[0.5,`rgba(80,0,0,${0.22*pulse})`],[1,'rgba(40,0,0,0)']]);
-  c.save();c.globalAlpha*=clamp(k*2.5);c.drawImage(shrineCv,0,(1-easeOutBack(k))*H*0.3,W,H);c.restore();
-  const g=c.createLinearGradient(0,H*0.7,0,H);g.addColorStop(0,'rgba(70,0,0,0)');g.addColorStop(1,'rgba(70,0,0,.55)');c.fillStyle=g;c.fillRect(0,H*0.7,W,H*0.3);
-  const vg=c.createRadialGradient(W/2,H/2,Math.min(W,H)*0.35,W/2,H/2,DIAG*0.6);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.7)');c.fillStyle=vg;c.fillRect(0,0,W,H);
+  let g=c.createLinearGradient(0,0,0,L.wl);g.addColorStop(0,'#050103');g.addColorStop(0.55,'#1c0308');g.addColorStop(1,'#4a070c');c.fillStyle=g;c.fillRect(-W,-H,W*3,H+L.wl);
+  radial(c,L.cx+P(0.03),L.base-L.h*0.42,L.w*0.78,[[0,`rgba(215,24,18,${(0.62+0.25*bite)*pulse})`],[0.45,`rgba(120,6,10,${0.4*pulse})`],[1,'rgba(40,0,0,0)']]);
+  for(let i=0;i<7;i++){const u=hsh(i,21),sp=0.012+hsh(i,22)*0.02,x=((u+D.age*sp)%1.4-0.2)*W+P(0.03),y=L.base-L.h*lerp(0.15,1.05,hsh(i,23)),z=L.w*lerp(0.5,0.95,hsh(i,24));puff(c,i%3?smokeRed:smokeAsh,x,y,z,z*0.62,Math.sin(D.age*0.07+i)*0.6+i,i%3?0.5:0.8)}
+  // 먼 해골 능선
+  for(let r=0;r<2;r++){const yb=L.base+L.h*0.03*r,hh=L.h*(0.17-r*0.05);c.fillStyle=r?'#17040a':'#2a060c';c.beginPath();c.moveTo(-mg,L.wl);for(let i=0;i<=46;i++){const u=i/46,x=-mg+u*(W+mg*2)+P(0.045+r*0.02);c.lineTo(x,yb-hh*(0.25+0.75*Math.pow(Math.abs(u*2-1),1.3))*(0.55+0.45*hsh(i,30+r)))}c.lineTo(W+mg,L.wl);c.closePath();c.fill()}
+  // 신사 + 해골 섬 (땅 아래에서 솟아오름)
+  const dx=P(0.09)+jx,ix=P(0.12)+jx*0.6,iy=(1-clamp(k*2.2))*L.h*0.2;
+  const stage=x=>{x.save();x.beginPath();x.rect(-W,-H,W*3,H+L.wl);x.clip();if(k>0.002)drawShrineBody(x,L,D,dx,rise);if(shrineArt)x.drawImage(isleCv,-mg+ix,isleCv.y0+iy,W+mg*2,isleCv.height/DPR);x.restore()};
+  stage(c);
+  if(k<1&&t>0.05)for(let i=0;i<8;i++){const u=hsh(i,41)*2-1,z=L.w*0.42*(1+hsh(i,42));puff(c,smokeRed,L.cx+u*L.w*0.48,L.base+L.h*0.02-hsh(i,43)*L.h*0.1,z,z*0.6,i+D.age*0.5,0.95*Math.sin(Math.PI*clamp(k*0.94+0.06)))}
+  // 핏물 + 비친 모습
+  g=c.createLinearGradient(0,L.wl,0,H);g.addColorStop(0,'#3d060b');g.addColorStop(0.35,'#1d0206');g.addColorStop(1,'#070002');c.fillStyle=g;c.fillRect(-W,L.wl,W*3,H*2);
+  if(shrineArt){const R=reflCv.width/W;if((D.rf=(D.rf||0)+1)%2){rfctx.setTransform(1,0,0,1,0,0);rfctx.clearRect(0,0,reflCv.width,reflCv.height);rfctx.setTransform(R,0,0,R,0,0);stage(rfctx)} // 비친 모습은 두 프레임에 한 번만
+    
+    const dep=H-L.wl,sq=0.72,st=Math.max(3,dep/56);c.save();for(let y=0;y<dep;y+=st){const sy=L.wl-(y+st)/sq;if(sy<0)break;const f=y/dep,am=(1+f*7)*(1+bite*2.5);c.globalAlpha=0.62*(1-f*0.75);c.drawImage(reflCv,0,sy*R,reflCv.width,Math.max(1,st/sq*R),Math.sin(y*0.5/(0.4+f)+D.age*2.6)*am-am,L.wl+y,W+am*2,st+0.6)}c.restore();
+    g=c.createLinearGradient(0,L.wl,0,H);g.addColorStop(0,'rgba(120,8,12,.30)');g.addColorStop(1,'rgba(20,0,4,.55)');c.fillStyle=g;c.fillRect(-W,L.wl,W*3,H)}
+  c.save();c.globalCompositeOperation='lighter';for(let i=0;i<34;i++){const f=Math.pow(hsh(i,51),1.6),y=L.wl+f*(H-L.wl),x=((hsh(i,52)+D.age*0.006*(1+f))%1)*W*1.2-W*0.1+P(0.14+f*0.1),w=W*(0.03+f*0.12)*(0.6+hsh(i,53)),a=(0.10+0.2*Math.max(0,Math.sin(D.age*(1.2+hsh(i,54))+i)))*(1-f*0.4);c.fillStyle=`rgba(255,72,50,${a})`;c.beginPath();c.ellipse(x,y,w,0.7+f*1.6,0,0,TAU);c.fill()}
+  for(let i=0;i<4;i++){const per=2.6+i*0.4,q=((D.age+i*0.83)%per)/per,n=Math.floor((D.age+i*0.83)/per),f=0.15+0.75*hsh(n,60+i),x=W*hsh(n,70+i),y=L.wl+f*(H-L.wl),r=W*0.16*f*easeOut(q);c.strokeStyle=`rgba(255,96,70,${0.34*(1-q)})`;c.lineWidth=1.2;c.beginPath();c.ellipse(x,y,r,r*0.24,0,0,TAU);c.stroke()}
+  if(bite>0)for(let i=0;i<3;i++){const q=clamp((1-bite)*1.25-i*0.12);if(q<=0)continue;const r=L.w*(0.35+q*0.9);c.strokeStyle=`rgba(255,90,60,${0.5*(1-q)})`;c.lineWidth=2.4-i*0.6;c.beginPath();c.ellipse(L.cx+ix,L.wl+L.h*0.02,r,r*0.17,0,0,Math.PI);c.stroke()}
+  c.restore();
+  // 물가 안개, 입김, 앞쪽 해골 더미
+  for(let i=0;i<5;i++){const x=((hsh(i,81)+D.age*0.014*(i%2?1:-1)+9)%1.3-0.15)*W+P(0.13),z=W*lerp(0.55,0.95,hsh(i,82));puff(c,smokeRed,x,L.wl+(hsh(i,83)-0.55)*L.h*0.06,z,z*0.17,0,0.6*k)}
+  const br=D.age-D.mouth.t0-0.05;if(br>0&&br<2.6)for(let i=0;i<5;i++){const q=clamp((br-i*0.09)/2.1);if(q<=0||q>=1)continue;const z=L.w*(0.16+q*0.62);puff(c,smokeRed,L.cx+dx+(hsh(i,91)-0.5)*L.w*(0.12+q*0.7),L.y0+rise+(345+q*70)*L.s,z,z*0.7,i+q,0.85*Math.sin(Math.PI*Math.pow(q,0.6)))}
+  if(shrineArt)c.drawImage(foreCv,-mg+P(0.2),foreCv.y0+(1-clamp(k*1.6))*H*0.16,W+mg*2,foreCv.height/DPR);
+  const vg=c.createRadialGradient(W/2,H*0.5,Math.min(W,H)*0.42,W/2,H/2,DIAG*0.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.66)');c.fillStyle=vg;c.fillRect(-W,-H,W*3,H*3);
+}
+// 나를 장면 빛에 맞춤: 신사 쪽에서 오는 붉은 뒷빛, 몸은 어둡게, 발밑은 안개
+function lightPerson(){
+  const p=pctx,n=110,r=n/W,h=hlctx,bx=maskScr(),cx=bx?(bx.x0+bx.x1)/2:W/2;
+  p.globalCompositeOperation='multiply';let g=p.createLinearGradient(0,0,0,H);g.addColorStop(0,'#b98a88');g.addColorStop(0.5,'#94605f');g.addColorStop(1,'#451a1e');p.fillStyle=g;p.fillRect(0,0,W,H);
+  p.globalCompositeOperation='source-atop';p.imageSmoothingQuality='high';const m=Math.min(W,H);
+  for(const [k,a,col] of[[0.93,0.3,'#8c0f10'],[0.978,0.42,'#ff6a45']]){haloCv.width=n;haloCv.height=Math.max(1,Math.round(H*r));h.setTransform(r,0,0,r,0,0);h.fillStyle=col;h.fillRect(0,0,W,H);h.globalCompositeOperation='destination-out';h.translate(cx,H);h.scale(k,k*0.5+0.5);h.translate(-cx,-H+m*(1-k)*0.25);drawVid(h,maskCv);h.globalCompositeOperation='source-over';p.globalAlpha=a;p.drawImage(haloCv,0,0,W,H)}
+  p.globalAlpha=1;
+  p.globalCompositeOperation='destination-in';drawVid(p,maskCv);
+  if(V.ox>-1||V.ox+V.dw<W+1){const l=V.mirror?W-V.ox-V.dw:V.ox,e=p.createLinearGradient(l,0,l+V.dw,0);e.addColorStop(0,'rgba(0,0,0,0)');e.addColorStop(0.07,'#000');e.addColorStop(0.93,'#000');e.addColorStop(1,'rgba(0,0,0,0)');p.fillStyle=e;p.fillRect(0,0,W,H)}
+  p.globalCompositeOperation='source-over';
 }
 let STARS=[];
 function initStars(){STARS=Array.from({length:240},()=>({a:rand(0,TAU),r:rand(0,1.2),sp:rand(0.25,0.7),w:rand(0.6,1.8),c:Math.random()<0.7?'255,255,255':'150,205,255'}))}
@@ -559,9 +639,10 @@ function drawDomain(c,D,dt){
 function drawPerson(c,D){
   pctx.setTransform(1,0,0,1,0,0);pctx.clearRect(0,0,personCv.width,personCv.height);pctx.setTransform(DPR,0,0,DPR,0,0);
   drawVid(pctx,video);pctx.globalCompositeOperation='destination-in';drawVid(pctx,maskCv);
-  pctx.globalCompositeOperation='source-atop';pctx.fillStyle=D.kind==='shrine'?'rgba(150,0,0,.28)':'rgba(40,110,255,.16)';pctx.fillRect(0,0,W,H);
-  pctx.globalCompositeOperation='source-over';
-  c.save();c.globalAlpha=D.age<D.oa?0:domainAlpha(D);c.drawImage(personCv,0,0,W,H);c.restore();
+  if(D.kind==='shrine')lightPerson();else{pctx.globalCompositeOperation='source-atop';pctx.fillStyle='rgba(40,110,255,.16)';pctx.fillRect(0,0,W,H);pctx.globalCompositeOperation='source-over'}
+  c.save();c.globalAlpha=D.age<D.oa?0:domainAlpha(D);c.drawImage(personCv,0,0,W,H);
+  if(D.kind==='shrine'&&D.age>=D.oa){for(let i=0;i<5;i++){const x=((hsh(i,95)+D.age*0.02*(i%2?1:-1)+9)%1.3-0.15)*W,z=W*lerp(0.8,1.3,hsh(i,96));puff(c,smokeRed,x,H*(0.99-0.06*hsh(i,97)),z,z*0.3,0,0.6)}}
+  c.restore();
 }
 
 // ====================== 손 인식 → 손 모양 ======================
@@ -916,7 +997,8 @@ const CUES=[
   [CUT_END,D=>revealShrine(D)],
 ];
 function cineSlash(D,i){SFX.slash(0.9);shake(18);flash('#ffffff',0.35,0.15);const a=D.slashes[i].a;S.splits.push({p:{x:W/2+D.slashes[i].o*W,y:H/2},d:{x:Math.cos(a),y:Math.sin(a)},t:0,dur:0.3,off:22})}
-function revealShrine(D){D.stop=drone('shrine');SFX.boom(D.voice?0.6:1.2);if(!D.voice)SFX.bell(73.4,1);SFX.slash(0.7);shake(26);flash('rgba(160,0,0,1)',0.7,0.6);flash('#ffffff',0.6,0.25)}
+function revealShrine(D){D.stop=drone('shrine');noise({type:'lowpass',f:220,f2:90,dur:1.8,peak:0.7,wet:0.3}); // 땅 울림: 신사가 솟아오르는 동안
+  SFX.boom(D.voice?0.6:1.2);if(!D.voice)SFX.bell(73.4,1);SFX.slash(0.7);shake(26);flash('rgba(160,0,0,1)',0.7,0.6);flash('#ffffff',0.6,0.25)}
 function initCine(D){
   if(!NOISE){NOISE=makeNoise(256);GRAIN=makeGrain(128)}
   D.cine=true;D.oa=CUT_END;D.dur=CUT_END+15;D.cueI=0;D.hb=handsBoxNow();
