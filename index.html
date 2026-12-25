@@ -133,7 +133,8 @@ const TECH=[
   {id:'void',k:'無',col:'#6cc8ff',name:'영역전개 「무량공처」',who:'고죠 사토루',how:'검지와 중지를 펴서 서로 꼰(크로스) 채로 잠깐 유지.'},
   {id:'purple',k:'茈',col:'#c07bff',name:'허식 「자」',who:'고죠 사토루',how:'검지 하나 → 브이(검지·중지 벌리기) → 두 손가락 붙이기 → 손을 휙 튕기거나 손바닥을 펴면 발사.'},
   {id:'red',k:'赫',col:'#ff5a4a',name:'술식반전 「혁」',who:'고죠 사토루',how:'엄지와 중지로 손가락을 딱! 튕기기(스냅).'},
-  {id:'black',k:'黒',col:'#ff2a2a',name:'흑섬',who:'이타도리 유지',how:'주먹을 쥐고 카메라 쪽으로 빠르게 펀치. 흑섬 장면이 화면을 덮은 뒤 주먹에서 검은 번개가 터지고, 소리가 끝나는 순간 주먹으로 빨려 들어가며 끝나요.'},
+  {id:'energy',k:'呪',col:'#38dcf0',name:'주력',who:'주술사 공통',how:'주먹을 꽉 쥐고 있기. 쥐고 있는 동안 푸른 주력이 타오르고, 손을 펴면 꺼져요. 양손 다 돼요.'},
+  {id:'black',k:'黒',col:'#ff2a2a',name:'흑섬',who:'이타도리 유지',how:'주먹을 쥔 채 카메라 쪽으로 빠르게 뻗기. 흑섬 장면이 화면을 덮은 뒤 주먹에서 검은 번개가 터지고, 소리가 끝나는 순간 주먹으로 빨려 들어가며 끝나요.'},
   {id:'slash',k:'解',col:'#ffffff',name:'해',who:'료멘 스쿠나',how:'손바닥을 편 채 손날로 빠르게 휘두르기. 화면이 베여요.'},
   {id:'boogie',k:'不',col:'#ffd23b',name:'부기우기',who:'토도 아오이',how:'박수 짝! 화면 좌우가 뒤바뀌어요.'},
 ];
@@ -153,13 +154,13 @@ const HF='"Black Han Sans","Noto Sans KR",sans-serif';
 // ====================== 캔버스 ======================
 const cv=$('cv'), ctx=cv.getContext('2d');
 const mk=()=>{const c=document.createElement('canvas');return [c,c.getContext('2d')]};
-const [personCv,pctx]=mk(), [maskCv,mctx]=mk(), [tmpCv,tctx]=mk(), [inkCv,ictx]=mk(), [glowCv,gwctx]=mk(), [boltCv,bgctx]=mk(), [shrineCv,sctx]=mk();
+const [personCv,pctx]=mk(), [maskCv,mctx]=mk(), [tmpCv,tctx]=mk(), [inkCv,ictx]=mk(), [glowCv,gwctx]=mk(), [boltCv,bgctx]=mk(), [handMask,hmctx]=mk(), [shrineCv,sctx]=mk();
 const [gradeCv,gctx]=mk(), [gtmpCv,gtctx]=mk(), [rimCv,rctx]=mk(); // 컷신용 (해상도 낮춰서 가볍게)
 let GDPR=1;
 const video=document.createElement('video');
 video.playsInline=true; video.muted=true; video.setAttribute('playsinline',''); video.setAttribute('muted','');
 let W=1,H=1,DPR=1,DIAG=1;
-const ASSET={shrine:'assets/shrine.webp',voice:'assets/sukuna-domain.mp3',black:'assets/black-flash.mp3',ink:'assets/black-flash-ink.json'};
+const ASSET={shrine:'assets/shrine.webp',voice:'assets/sukuna-domain.mp3',black:'assets/black-flash.mp3',ink:'assets/black-flash-ink.json',flame:'assets/cursed-flame.webp'};
 const SHRINE_CUE=7.1; // 소리 속 큰 울림(약 7.1초)에 맞춰 신사 등장
 const shrineImg=new Image();shrineImg.onload=()=>{buildShrine();buildShrineMono()};shrineImg.src=ASSET.shrine;
 let voiceBytes=null,voiceBuf=null,voiceEl=null;
@@ -186,7 +187,7 @@ const toScr=p=>({x:V.mirror?W-(V.ox+p.x*V.dw):V.ox+p.x*V.dw, y:V.oy+p.y*V.dh});
 function drawVid(c,src){c.save();if(V.mirror){c.translate(W,0);c.scale(-1,1)}c.drawImage(src,V.ox,V.oy,V.dw,V.dh);c.restore()}
 
 // ====================== 상태 ======================
-const S={hands:[],domain:null,purple:{stage:0},banners:[],flashes:[],cracks:[],splits:[],black:null,shakeA:0,shx:0,shy:0,flipCur:1,flipFrom:1,flipTarget:1,flipT:1,timers:[]};
+const S={hands:[],domain:null,purple:{stage:0},banners:[],flashes:[],cracks:[],splits:[],black:null,aura:[],shakeA:0,shx:0,shy:0,flipCur:1,flipFrom:1,flipTarget:1,flipT:1,timers:[]};
 const G={hold:{},holdPos:{},cd:{clap:0,snap:0,punch:0,slash:0},dh:[],lastT:0,uid:0,lastPair:null};
 const opts={seg:true,dots:true,sound:true};
 const models={hands:null,seg:null};
@@ -577,7 +578,7 @@ function processHands(res,now){
     const pts=lm.map(toScr),scale=Math.max(20,d2(pts[0],pts[9]));
     const ctr={x:(pts[0].x+pts[5].x+pts[9].x+pts[13].x+pts[17].x)/5,y:(pts[0].y+pts[5].y+pts[9].y+pts[13].y+pts[17].y)/5};
     const f={};for(const k in FING)f[k]=fstate(w,FING[k]);
-    const h={pts,w,scale,ctr,f,t:now,vel:{x:0,y:0},speed:0,tipSpeed:0,growth:0,pinchT:0,fistT:0,openT:0};
+    const h={pts,w,scale,size:Math.hypot(scale,d2(pts[5],pts[17])),ctr,f,t:now,vel:{x:0,y:0},speed:0,tipSpeed:0,growth:0,pinchT:0,pinchS:0,fistT:0,fistS:0,openT:0};
     h.pose=classify(h);outH.push(h);
   }
   const used=new Set();
@@ -587,9 +588,9 @@ function processHands(res,now){
       used.add(best);const dt=Math.max(0.008,(now-best.t)/1000);
       const vx=(h.ctr.x-best.ctr.x)/dt,vy=(h.ctr.y-best.ctr.y)/dt;h.vel={x:best.vel.x*0.3+vx*0.7,y:best.vel.y*0.3+vy*0.7};
       h.speed=Math.hypot(h.vel.x,h.vel.y)/h.scale;h.tipSpeed=best.tipSpeed*0.3+d2(h.pts[8],best.pts[8])/dt/h.scale*0.7;
-      h.growth=best.growth*0.5+Math.log(h.scale/best.scale)/dt*0.5;
+      h.growth=best.growth*0.5+Math.log(h.size/best.size)/dt*0.5;
       h.sm=h.pts.map((p,j)=>({x:lerp(best.sm[j].x,p.x,0.65),y:lerp(best.sm[j].y,p.y,0.65)}));
-      for(const k of['pinchT','fistT','openT','id'])h[k]=best[k];
+      for(const k of['pinchT','pinchS','fistT','fistS','openT','id'])h[k]=best[k];
     }else{h.sm=h.pts.map(p=>({x:p.x,y:p.y}));h.id=++G.uid}
   }
   prevHands=outH;S.hands=outH;gestures(outH,now);
@@ -606,7 +607,7 @@ const sukHand=h=>(h.f.index.ext||(h.f.index.st>0.85&&h.f.index.al>0.3))&&!h.f.mi
 function gestures(hs,now){
   const dt=clamp((now-G.lastT)/1000,0.005,0.2);G.lastT=now;const P=S.purple;
   const CD=S.domain;if(CD&&CD.cine&&!CD.closing&&CD.age<CD.oa||S.black)return; // 컷신·흑섬 중엔 다른 술식 잠금
-  for(const h of hs){if(d3(h.w[4],h.w[12])<0.032)h.pinchT=now;if(h.pose==='fist')h.fistT=now;if(h.pose==='open')h.openT=now}
+  for(const h of hs){if(d3(h.w[4],h.w[12])<0.032){h.pinchT=now;h.pinchS=h.f.middle.st}if(h.pose==='fist'){if(!h.fistS||now-h.fistT>220)h.fistS=now;h.fistT=now}if(h.pose==='open')h.openT=now}
   // 영역전개 「복마어주자」: 두 손을 세워 검지 끝끼리 맞대고 중지·약지는 접기
   let sc=false,spos=null;
   if(hs.length>=2){const[a,b]=hs,s2=(a.scale+b.scale)/2;
@@ -631,9 +632,9 @@ function gestures(hs,now){
     G.lastPair=null;
   }
   // 손가락 스냅 → 「혁」
-  for(const h of hs){if(h.pinchT&&now-h.pinchT<300&&d3(h.w[4],h.w[12])>0.06&&!h.f.middle.ext&&now>G.cd.snap&&P.stage===0){redBlast(mid(h.sm[4],h.sm[12]));h.pinchT=0;G.cd.snap=now+600}}
-  // 흑섬 (주먹 펀치)
-  for(const h of hs){if(h.fistT&&now-h.fistT<220&&(h.growth>2.4||h.speed>9)&&now>G.cd.punch){blackFlash(h.ctr,h);return}}
+  for(const h of hs){if(h.pinchT&&now-h.pinchT<300&&d3(h.w[4],h.w[12])>0.06&&!h.f.middle.ext&&now>G.cd.snap&&P.stage===0&&!(h.fistT-h.fistS>250&&now-h.fistT<400&&h.pinchS<0.55)&&h.f.middle.st<h.pinchS+0.15){redBlast(mid(h.sm[4],h.sm[12]));h.pinchT=0;G.cd.snap=now+600}}
+  // 흑섬 (주먹 펀치): 쥐기만 하거나 움직이기만 하면 주력, 카메라 쪽으로 빠르게 뻗어 주먹이 확 커지면 흑섬 (옆으로는 아주 빠를 때만)
+  for(const h of hs){if(h.fistT&&now-h.fistT<220&&h.fistT-h.fistS>100&&((h.growth>2.4&&h.growth*2.2>h.speed*0.35)||(h.speed>20&&h.fistT-h.fistS>500))&&now>G.cd.punch){blackFlash(h.ctr,h);return}}
   // 해 (손날 휘두르기)
   if(!clapped)for(const h of hs){
     if(!(h.openT&&now-h.openT<200&&h.speed>10&&now>G.cd.slash&&P.stage!==3))continue;
@@ -1066,6 +1067,88 @@ function bfScene(c,B){
   if(t<BF.dark+0.5)grain(c,0.12);
 }
 
+// ====================== 주력 (주먹을 쥐고 있는 동안 타오르는 푸른 불꽃) ======================
+const FLAME={n:11,cols:6,w:0,h:0,fps:10,bx:0.52,by:0.955}; // 영상 속 불꽃 11장 반복, bx·by = 손에서 나오는 자리
+const flameImg=new Image();flameImg.src=ASSET.flame;flameImg.decode().then(()=>flameReady()).catch(()=>{}); // 미리 풀어 둬서 처음 쥘 때 안 멈칫하게
+const AURA='70,235,250';
+let auraSnd=null,auraBan=-99;
+function makeAuraSnd(){
+  const c=Snd.ctx;if(!c)return null;const g=c.createGain(),s=c.createBufferSource(),f1=c.createBiquadFilter(),f2=c.createBiquadFilter(),ng=c.createGain(),o=c.createOscillator(),og=c.createGain(),l=c.createOscillator(),lg=c.createGain();
+  g.gain.value=0.0001;s.buffer=Snd.nb;s.loop=true;f1.type='lowpass';f1.frequency.value=1500;f2.type='highpass';f2.frequency.value=90;ng.gain.value=0.8;o.type='sawtooth';o.frequency.value=52;og.gain.value=0.16;l.frequency.value=7.3;lg.gain.value=0.28;
+  l.connect(lg);lg.connect(ng.gain);s.connect(f1);f1.connect(f2);f2.connect(ng);ng.connect(g);o.connect(og);og.connect(f1);out(g,0.25);[s,o,l].forEach(n=>n.start());
+  return{set(v){g.gain.setTargetAtTime(Math.max(v,0.0001),c.currentTime,0.06)},stop(){const t=c.currentTime;g.gain.setTargetAtTime(0.0001,t,0.06);[s,o,l].forEach(n=>n.stop(t+0.5))}};
+}
+function igniteAura(a){
+  SFX.whoosh(0.4,true,0.8);osc({f:120,f2:42,dur:0.55,peak:0.55,wet:0.25});noise({type:'highpass',f:2600,f2:900,dur:0.35,peak:0.16,wet:0.3});shake(6);
+  if(T-auraBan>5){auraBan=T;banner('呪力','주력','#38dcf0',1.3)}
+  burst(a.p,26,a.s*6,AURA,{life:0.6,size:3.5,streak:0.03});
+  addFx({layer:'fg',dur:0.45,draw(c,t,k){c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(${AURA},${(1-k)*0.9})`;c.lineWidth=(1-k)*a.s*0.22+1;c.beginPath();c.arc(a.p.x,a.p.y,a.s*(0.6+easeOut(k)*2.6),0,TAU);c.stroke()}});
+}
+const auraLocked=now=>{const D=S.domain;return S.black||S.purple.stage>0||(D&&D.cine&&D.age<D.oa&&!D.closing)||now<G.cd.snap||now-(G.sukT||0)<700};
+function auraUpdate(dt){
+  const now=T*1000,lock=auraLocked(now),taken=new Set();
+  for(const h of S.hands){
+    let a=S.aura.find(x=>x.id===h.id&&!taken.has(x))||S.aura.find(x=>!x.auto&&!taken.has(x)&&!S.hands.some(o=>o.id===x.id)&&d2(x.p,h.ctr)<h.scale*3);
+    if(!a){if(h.pose!=='fist')continue;a={id:h.id,p:{...h.ctr},s:h.scale,k:0,lit:false,born:T,seen:T,lean:0,len:1,ph:Math.random()*11,emb:0,hull:null};S.aura.push(a)}
+    taken.add(a);a.id=h.id;
+    if(h.pose==='fist')a.seen=T;else if(h.pose==='open'||h.f.index.ext)a.seen=Math.min(a.seen,T-0.2); // 손을 펴면 바로, 잠깐 놓친 건 유지
+    const q=1-Math.exp(-dt*22);a.p=lp(a.p,h.ctr,q);a.s=lerp(a.s,Math.max(h.scale,d2(h.pts[5],h.pts[17])*1.15),1-Math.exp(-dt*9));a.hull=h.sm;
+    a.vx=h.vel.x;a.vy=h.vel.y;
+  }
+  let top=0;
+  for(let i=S.aura.length-1;i>=0;i--){const a=S.aura[i],held=a.auto?T<a.auto:T-a.seen<0.28;
+    if(!held&&!a.k){S.aura.splice(i,1);continue}
+    if(!taken.has(a)){a.vx=a.vy=0;if(!a.auto&&T-a.seen>0.12)a.hull=null}
+    const on=held&&!lock&&T-a.born>(a.auto?0:0.14);
+    if(on&&!a.lit){a.lit=true;igniteAura(a)}
+    if(!on&&a.lit){a.lit=false;if(!S.black)SFX.whoosh(0.35,false,0.35)}
+    a.k=S.black?0:clamp(a.k+(on?dt/0.22:-dt/0.26));top=Math.max(top,a.k);
+    const r=1-Math.exp(-dt*8);a.lean=lerp(a.lean,clamp(-(a.vx||0)/(a.s*9),-0.75,0.75),r);a.len=lerp(a.len,1+clamp((a.vy||0)/(a.s*22),-0.25,0.35),r);
+    if(a.lit){a.emb+=dt*34;while(a.emb>1){a.emb--;const x=a.p.x+rand(-0.8,0.8)*a.s,y=a.p.y+rand(-0.6,0.6)*a.s;spark(x,y,rand(-30,30)+(a.vx||0)*0.1,-a.s*rand(1.4,4.2),rand(0.5,1.2),rand(1.2,3.4),Math.random()<0.75?AURA:'190,255,255',{drag:0.985,streak:Math.random()<0.4?0.05:0})}}
+  }
+  if(top>0&&!auraSnd)auraSnd=makeAuraSnd();
+  if(auraSnd){if(top>0)auraSnd.set(0.42*top);else{auraSnd.stop();auraSnd=null}}
+}
+let flameSoft=null; // 밑동이 사라지는 버전: 주먹 옆·앞 불꽃용
+function flameReady(){
+  if(!flameImg.complete||!flameImg.naturalWidth)return false;if(flameSoft)return true;FLAME.w=flameImg.naturalWidth/FLAME.cols;FLAME.h=flameImg.naturalHeight/2;
+  const q=0.5,cw=FLAME.w*q,ch=FLAME.h*q,[cv,x]=mk();cv.width=cw*FLAME.cols;cv.height=ch*2;x.imageSmoothingQuality='high';x.drawImage(flameImg,0,0,cv.width,cv.height);x.globalCompositeOperation='destination-out';
+  for(const r of[0,1]){const y=(r+1)*ch,g=x.createLinearGradient(0,y-ch*0.42,0,y-ch*0.08);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,y-ch*0.42,cv.width,ch*0.42)}
+  flameSoft=cv;return true;
+}
+function flameSprite(c,a,o){ // 불꽃 한 줄기: 밑동을 손에 고정하고 그 점을 기준으로 기울이고 늘림
+  const f=Math.floor(T*FLAME.fps+a.ph+o.ph)%FLAME.n,grow=easeOutBack(a.k),hh=Math.max(Math.min(a.s*4.9,H*0.7),a.s*3.5)*o.s,h=hh*Math.max(0.02,grow)*a.len*(1+0.03*Math.sin(T*9+o.ph)),w=hh*FLAME.w/FLAME.h*(o.w||1)*(0.55+0.45*Math.min(1,grow));
+  const im=o.soft?flameSoft:flameImg,q=o.soft?0.5:1,sw=FLAME.w*q,sh=FLAME.h*q;
+  c.save();c.translate(a.p.x+o.dx*a.s,a.p.y+o.dy*a.s);c.transform(1,0,-Math.tan(clamp(a.lean+o.tilt+0.05*Math.sin(T*5+o.ph),-1,1)),1,0,0);if(o.flip)c.scale(-1,1);
+  c.globalAlpha=o.a*clamp(a.k*2.2);c.drawImage(im,(f%FLAME.cols)*sw,Math.floor(f/FLAME.cols)*sh,sw,sh,-w*FLAME.bx,-h*FLAME.by,w,h);c.restore();
+}
+const FL_BACK=[{s:0.78,w:0.8,dx:-0.4,dy:0.75,tilt:-0.3,ph:4,flip:false,a:1,soft:true},{s:0.72,w:0.8,dx:0.42,dy:0.75,tilt:0.32,ph:7.5,flip:true,a:1,soft:true},{s:1,dx:0,dy:0.35,tilt:0,ph:0,flip:false,a:1}],
+  FL_FRONT=[{s:0.42,w:0.85,dx:-0.6,dy:0.85,tilt:-0.12,ph:2.5,flip:true,a:0.96,soft:true},{s:0.38,w:0.85,dx:0.62,dy:0.85,tilt:0.14,ph:9,flip:false,a:0.96,soft:true}];
+function drawAura(c){
+  const L=S.aura.filter(a=>a.k>0.01);if(!L.length||S.black||!flameReady())return;
+  const top=Math.max(...L.map(a=>a.k));
+  c.save();c.globalCompositeOperation='multiply';c.fillStyle=`rgba(14,34,62,${0.5*top})`;c.fillRect(-W,-H,W*3,H*3);c.restore(); // 주변을 살짝 어둡게 → 불꽃이 빛나 보임
+  for(const a of L){const fl=0.85+0.15*Math.sin(T*23+a.ph)*Math.sin(T*13);
+    c.save();c.globalCompositeOperation='lighter';radial(c,a.p.x,a.p.y-a.s*1.1,a.s*4.2,[[0,`rgba(${AURA},${0.42*a.k*fl})`],[0.4,`rgba(10,120,170,${0.2*a.k*fl})`],[1,'rgba(0,60,120,0)']]);c.restore();
+    for(const o of FL_BACK)flameSprite(c,a,o)}
+  // 진짜 주먹을 불꽃 앞에 다시 그려서 불꽃이 주먹에서 나오는 것처럼 보이게
+  const F=L.filter(a=>a.hull);
+  if(F.length&&video.readyState>=2){
+    const n=192,r=n/W,g=hmctx;handMask.width=n;handMask.height=Math.max(1,Math.round(H*r));g.setTransform(r,0,0,r,0,0);g.fillStyle=g.strokeStyle='#fff';g.lineJoin=g.lineCap='round';
+    for(const a of F){const P=a.hull,poly=(q,w)=>{g.lineWidth=a.s*w;g.beginPath();q.forEach((j,i)=>i?g.lineTo(P[j].x,P[j].y):g.moveTo(P[j].x,P[j].y));g.closePath();g.fill();g.stroke()};
+      poly([0,1,2,5,9,13,17],0.16);poly([5,6,10,14,18,17,13,9],0.2);poly([6,7,11,15,19,18,14,10],0.2);for(const q of[[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]])poly(q,0.17);poly([1,2,3,4],0.17)}
+    g.globalCompositeOperation='destination-out'; // 손목 쪽은 서서히 원래 화면으로
+    for(const a of F){const P=a.hull,m=mid(P[9],P[0]),dx=P[0].x-m.x,dy=P[0].y-m.y,l=Math.hypot(dx,dy)||1;g.save();g.translate(P[0].x,P[0].y);g.rotate(Math.atan2(dy,dx));g.translate(-P[0].x,-P[0].y);const g2=g.createLinearGradient(P[0].x-l*0.75,0,P[0].x-l*0.05,0);g2.addColorStop(0,'rgba(0,0,0,0)');g2.addColorStop(1,'#000');g.fillStyle=g2;g.fillRect(P[0].x-l*0.75,P[0].y-a.s*2,l*0.75+a.s*0.6,a.s*4);g.restore()}
+    g.globalCompositeOperation='source-over';
+    const t=tctx;t.setTransform(1,0,0,1,0,0);t.globalAlpha=1;t.globalCompositeOperation='source-over';t.clearRect(0,0,tmpCv.width,tmpCv.height);t.setTransform(DPR,0,0,DPR,0,0);t.imageSmoothingQuality='high';t.drawImage(handMask,0,0,W,H);
+    t.globalCompositeOperation='source-in';drawVid(t,video);t.globalCompositeOperation='source-atop';
+    for(const a of F){const y0=a.p.y-a.s*0.95,y1=a.p.y+a.s*0.6,gr=t.createLinearGradient(0,y0,0,y1);gr.addColorStop(0,`rgba(90,240,255,${0.5*a.k})`);gr.addColorStop(0.35,`rgba(30,170,210,${0.2*a.k})`);gr.addColorStop(1,`rgba(10,60,100,${0.3*a.k})`);t.fillStyle=gr;t.fillRect(a.p.x-a.s*2,a.p.y-a.s*2,a.s*4,a.s*4);
+      for(const x of[-1,1]){const g3=t.createLinearGradient(a.p.x+x*a.s*0.3,0,a.p.x+x*a.s*0.85,0);g3.addColorStop(0,`rgba(${AURA},0)`);g3.addColorStop(1,`rgba(${AURA},${0.6*a.k})`);t.fillStyle=g3;t.fillRect(x<0?a.p.x-a.s*2:a.p.x,a.p.y-a.s*2,a.s*2,a.s*4)}}
+    t.globalCompositeOperation='source-over';c.drawImage(tmpCv,0,0,W,H);
+  }
+  for(const a of L)for(const o of FL_FRONT)flameSprite(c,a,o); // 주먹 양옆 앞을 감싸는 불꽃
+}
+
 // ====================== 루프 ======================
 const sceneT=c=>{const sx=S.flipCur;c.setTransform(DPR*sx,0,0,DPR,DPR*((W/2)*(1-sx)+S.shx),DPR*S.shy)};
 const screenT=c=>c.setTransform(DPR,0,0,DPR,0,0);
@@ -1076,7 +1159,7 @@ function update(dt){
   for(const arr of[S.banners,S.flashes,S.cracks,S.splits])for(let i=arr.length-1;i>=0;i--){arr[i].t+=dt;if(arr[i].t>=arr[i].dur)arr.splice(i,1)}
   S.shakeA*=Math.exp(-dt*7);S.shx=rand(-1,1)*S.shakeA;S.shy=rand(-1,1)*S.shakeA;
   if(S.flipT<1){S.flipT=Math.min(1,S.flipT+dt/0.32);S.flipCur=lerp(S.flipFrom,S.flipTarget,0.5-Math.cos(Math.PI*S.flipT)/2)}
-  domainUpdate(dt);purpleUpdate(dt);blackUpdate();
+  domainUpdate(dt);purpleUpdate(dt);blackUpdate();auraUpdate(dt);
 }
 function render(dt){
   const c=ctx;c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;c.fillStyle='#000';c.fillRect(0,0,cv.width,cv.height);
@@ -1085,7 +1168,7 @@ function render(dt){
   if(D&&D.cine&&D.age<D.oa&&!D.closing){renderCine(c,D);if(S.splits.length)applySplits();screenT(c);drawFlashes(c);return}
   const B=S.black;if(B&&INK&&B.t<BF.burst){bfClip(c,B);return}
   sceneT(c);if(video.readyState>=2)drawVid(c,video);if(D)drawDomain(c,D,dt);drawFx(c,'bg');drawParts(c,'bg');if(D&&segReady&&opts.seg)drawPerson(c,D);
-  sceneT(c);drawPurple(c,dt);drawFx(c,'fg');drawParts(c,'fg');if(opts.dots&&!B)drawHands(c);
+  sceneT(c);drawAura(c);drawPurple(c,dt);drawFx(c,'fg');drawParts(c,'fg');if(opts.dots&&!B)drawHands(c);
   if(S.splits.length)applySplits();
   sceneT(c);drawFx(c,'top');if(B)bfScene(c,B);
   screenT(c);drawCracks(c);drawFlashes(c);drawBars(c);drawBanners(c);
@@ -1121,6 +1204,7 @@ function hud(){
   if(!models.hands)s=loadMsg;
   else if(!S.hands.length)s='손을 화면에 보여주세요';
   else s=S.hands.map(h=>POSE[h.pose]).join(' · ');
+  if(S.aura.some(a=>a.lit))s+=' · 주력';
   if(S.purple.stage)s+=` · 무라사키 ${S.purple.stage}/4단계`;
   $('chip').textContent=s;
   if(rec)$('recT').textContent=`● REC ${Math.floor((performance.now()-recT0)/60000)}:${String(Math.floor((performance.now()-recT0)/1000)%60).padStart(2,'0')}`;
@@ -1190,6 +1274,7 @@ function trigger(id){
   else if(id==='purple')autoPurple();
   else if(id==='red')redBlast(c);
   else if(id==='black')blackFlash(c);
+  else if(id==='energy'){S.aura=S.aura.filter(a=>!a.auto);S.aura.push({auto:T+3.5,p:{x:W/2,y:H*0.62},s:Math.min(W,H)*0.21,k:0,lit:false,born:T,seen:T,lean:0,len:1,ph:0,emb:0,hull:null})}
   else if(id==='slash')slashAt(c,{x:1,y:rand(-0.6,0.6)});
   else if(id==='boogie')clap(c);
 }
@@ -1219,8 +1304,8 @@ $('recClose').onclick=()=>{$('recView').hidden=true;$('recVid').pause()};
 
 // ====================== 시작 ======================
 addEventListener('resize',resize);resize();
-document.fonts?.load?.(`800 40px "Shippori Mincho B1"`,'領域展開伏魔御廚子無量空処虚式茈蒼赫黒閃解不義遊戯術式順転反');
-document.fonts?.load?.(`40px "Black Han Sans"`,'영역전개복마어주자무량공처흑섬');
+document.fonts?.load?.(`800 40px "Shippori Mincho B1"`,'領域展開伏魔御廚子無量空処虚式茈蒼赫黒閃呪力解不義遊戯術式順転反');
+document.fonts?.load?.(`40px "Black Han Sans"`,'영역전개복마어주자무량공처흑섬주력');
 requestAnimationFrame(frame);
 loadModels();
 window.JJ={S,G,trigger,models,opts,get hands(){return S.hands}};
