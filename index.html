@@ -207,8 +207,8 @@ const toScr=p=>({x:V.mirror?W-(V.ox+p.x*V.dw):V.ox+p.x*V.dw, y:V.oy+p.y*V.dh});
 function drawVid(c,src){c.save();if(V.mirror){c.translate(W,0);c.scale(-1,1)}c.drawImage(src,V.ox,V.oy,V.dw,V.dh);c.restore()}
 
 // ====================== 상태 ======================
-const S={hands:[],domain:null,purple:{stage:0},banners:[],flashes:[],cracks:[],splits:[],shatters:[],black:null,aura:[],shakeA:0,shx:0,shy:0,timers:[]};
-const G={hold:{},holdPos:{},cd:{punch:0,slash:0},lastT:0,uid:0};
+const S={hands:[],domain:null,purple:{stage:0},vio:null,banners:[],flashes:[],cracks:[],splits:[],shatters:[],black:null,aura:[],shakeA:0,shx:0,shy:0,timers:[]};
+const G={segN:0,hold:{},holdPos:{},cd:{punch:0,slash:0},lastT:0,uid:0};
 const opts={seg:true,dots:true,sound:true};
 const models={hands:null,seg:null};
 let T=0, running=false, segReady=false, stream=null, facing='user';
@@ -371,57 +371,59 @@ function drawPurpleOrb(c,p,R){
 let hum=null;
 function purpleTargets(){
   const P=S.purple,h=P.hand;
-  if(!h){const a=P.anchor||{x:W/2,y:H*0.45},r=Math.min(W,H)*0.07;return{blue:{x:a.x-r*1.3,y:a.y},red:{x:a.x+r*1.3,y:a.y},pur:a,r}}
+  if(!h){const a=P.anchor||{x:W/2,y:H*0.45},r=Math.min(W,H)*0.082;return{blue:{x:a.x-r*2,y:a.y},red:{x:a.x+r*2,y:a.y},pur:a,r}}
   const s=h.sm,ext=(b,t,k)=>{const dx=s[t].x-s[b].x,dy=s[t].y-s[b].y,l=Math.hypot(dx,dy)||1;return{x:s[t].x+dx/l*h.scale*k,y:s[t].y+dy/l*h.scale*k}};
   const b=ext(5,8,0.22),r=ext(9,12,0.22),m=mid(b,r),bb=mid(s[5],s[9]),dx=m.x-bb.x,dy=m.y-bb.y,l=Math.hypot(dx,dy)||1;
   return{blue:b,red:r,pur:{x:m.x+dx/l*h.scale*0.18,y:m.y+dy/l*h.scale*0.18},r:clamp(h.scale*0.3,14,90)};
 }
 function setStage(n,h){
-  const P=S.purple;P.stage=n;if(h){P.hand=h;P.anchor=h.ctr}
+  const P=S.purple;P.stage=n;P.st=0;if(h){P.hand=h;P.anchor=h.ctr}
   ['p2','p2b','p3'].forEach(k=>delete G.hold[k]);
-  if(n===1){Object.assign(P,{kB:0,kR:0,merge:0,merged:false,charge:0,lost:0,blue:null,red:null,pur:null,r:0});hum?.stop();hum=makeHum();hum?.set(150,0.16);
-    banner('術式順転「蒼」','#5fb2ff',1.5);SFX.whoosh(0.45,false,0.7);osc({f:330,f2:180,dur:0.6,peak:0.15,wet:0.6})}
-  if(n===2){P.kR=0;hum?.set(220,0.2);banner('術式反転「赫」','#ff5050',1.5);SFX.whoosh(0.35,true,0.7);osc({f:180,f2:420,dur:0.5,peak:0.15,wet:0.6})}
-  if(n===3){P.merge=0;P.merged=false;P.charge=0;hum?.set(110,0.24);banner('虚式「茈」','#c27dff',2.2);SFX.riser(0.6,0.8)}
+  if(n===1){Object.assign(P,{t:0,dk:0,kB:0,kR:0,merge:0,merged:false,charge:0,wave:0,lost:0,blue:null,red:null,pur:null,r:0});hum?.stop();hum=makeHum();hum?.set(96,0.2);
+    banner('術式順転「蒼」','#5fb2ff',1.6); // 주변을 빨아들이는 소리
+    noise({type:'bandpass',f:3400,f2:260,Q:1.3,dur:0.95,a:0.7,peak:0.34,wet:0.35});osc({f:150,f2:48,dur:1.3,a:0.03,peak:0.5,wet:0.3});osc({f:1480,f2:740,dur:1,a:0.02,peak:0.06,wet:0.9});osc({f:2217,f2:1108,dur:0.8,a:0.02,peak:0.03,wet:0.9})}
+  if(n===2){P.kR=0;hum?.set(148,0.22);banner('術式反転「赫」','#ff5050',1.6); // 밀어내며 터지는 소리
+    SFX.impact(0.4);SFX.zap(0.7);noise({type:'highpass',f:1800,f2:7000,dur:0.7,a:0.02,peak:0.2,wet:0.4});osc({type:'sawtooth',f:98,f2:392,dur:0.7,a:0.05,peak:0.12,wet:0.5})}
+  if(n===3){P.merge=0;P.merged=false;P.charge=0;if(!S.domain)segReady=false; // 발사 뒤에 쓸 사람 오려내기를 미리 시작
+    hum?.set(230,0.2);SFX.riser(PMERGE,1.1);osc({type:'triangle',f:82,f2:660,dur:PMERGE,a:PMERGE*0.94,peak:0.2,wet:0.3});for(let i=0;i<6;i++)SFX.whoosh(0.3-i*0.025,i%2>0,0.4+i*0.07,PMERGE*(1-Math.pow(1-i/6,1.7)))}
 }
 function cancelPurple(quiet){
-  const P=S.purple;if(!P.stage)return;const p=P.stage===3?P.pur:P.blue;
+  const P=S.purple;if(quiet)S.vio=null;if(!P.stage)return;const p=P.stage===3?P.pur:P.blue;
   hum?.stop();hum=null;P.stage=0;P.auto=false;P.last='cancel';
   if(!quiet&&p){burst(p,30,260,VIO,{life:0.5,size:3});SFX.whoosh(0.3,false,0.5)}
 }
+const PMERGE=0.95; // 蒼과 赫이 합쳐지는 데 걸리는 시간(초)
 function purpleUpdate(dt){
-  const P=S.purple;if(P.stage!==3)return;
-  if(P.merge>=1){P.charge+=dt;hum?.set(110+Math.min(P.charge,2)*60,0.24+Math.min(P.charge,2)*0.06)}
+  const P=S.purple;if(P.stage){P.t+=dt;P.st+=dt}
+  if(P.stage===3&&P.merge>=1){const n=Math.floor(P.charge/0.5);P.charge+=dt;if(Math.floor(P.charge/0.5)>n)thump(0.4+Math.min(P.charge,2)*0.15,0);hum?.set(74+Math.min(P.charge,2)*46,0.3+Math.min(P.charge,2)*0.07)}
+  if(P.auto&&P.stage===3&&P.charge>1.35)firePurple();
+  if(S.vio)vioUpdate(S.vio,dt);
 }
+const glAt=p=>[(p.x+S.shx)/W,(p.y+S.shy)/H];
+// 지금까지 그린 화면을 통째로 가져가 공간을 휘고 빛을 비춘 뒤 다시 그림
+function glPost(c,name,U){const o=GLV.fx(name,cv.width,cv.height,U,cv);if(!o)return false;screenT(c);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.drawImage(o,0,0,W,H);sceneT(c);return true}
 function drawPurple(c,dt){
   const P=S.purple;if(!P.stage)return;
-  const tg=purpleTargets(),k=1-Math.exp(-dt*18);
+  const tg=purpleTargets(),k=1-Math.exp(-dt*18),m=Math.min(W,H);
   P.blue=P.blue?lp(P.blue,tg.blue,k):{...tg.blue};P.red=P.red?lp(P.red,tg.red,k):{...tg.red};P.pur=P.pur?lp(P.pur,tg.pur,k):{...tg.pur};P.r=P.r?lerp(P.r,tg.r,k):tg.r;
-  const r=P.r;
-  if(P.stage<3){
-    P.kB=Math.min(1,P.kB+dt*3);if(P.stage===2)P.kR=Math.min(1,P.kR+dt*3);
-    const rb=r*easeOutBack(P.kB);drawOrb(c,P.blue,rb,BLUE);
-    if(Math.random()<0.8){const a=rand(0,TAU),R=rb*rand(2.6,3.6),life=0.32;spark(P.blue.x+Math.cos(a)*R,P.blue.y+Math.sin(a)*R,-Math.cos(a)*R/life,-Math.sin(a)*R/life,life,rand(1.2,2.6),BLUE,{drag:1,streak:0.04})}
-    if(P.stage===2){const rr=r*easeOutBack(P.kR);drawOrb(c,P.red,rr,RED);
-      if(Math.random()<0.8){const a=rand(0,TAU),s=rand(160,320);spark(P.red.x,P.red.y,Math.cos(a)*s,Math.sin(a)*s,0.4,rand(1.2,2.6),RED,{drag:0.95,streak:0.04})}}
-    const lab=P.stage===1?['蒼',P.blue,'#8cc8ff']:['赫',P.red,'#ff7a7a'];
-    glowText(c,lab[0],lab[1].x,lab[1].y-r*2.3,Math.max(16,r*0.9),KF,'#fff',lab[2],0.9,'800');
-  }else{
-    if(P.merge<1){
-      const m0=P.merge;P.merge=Math.min(1,P.merge+dt/0.5);const m=easeIn(P.merge),ang=m*Math.PI*2.4;
-      const rot=(v,s)=>({x:P.pur.x+((v.x-P.pur.x)*Math.cos(ang)-(v.y-P.pur.y)*Math.sin(ang))*s,y:P.pur.y+((v.x-P.pur.x)*Math.sin(ang)+(v.y-P.pur.y)*Math.cos(ang))*s});
-      const sc=1+(1-m)*0.9;
-      drawOrb(c,rot({x:P.pur.x-r*sc*1.4,y:P.pur.y},1-m),r*(1-m*0.35),BLUE);
-      drawOrb(c,rot({x:P.pur.x+r*sc*1.4,y:P.pur.y},1-m),r*(1-m*0.35),RED);
-      if(m0<1&&P.merge>=1&&!P.merged){P.merged=true;flash('rgba(200,130,255,1)',0.55,0.4);shake(9);SFX.boom(0.45);SFX.zap(0.6);burst(P.pur,60,420,VIO,{life:0.6,size:3.5,streak:0.03})}
-    }else{
-      const R=r*(1.25+Math.min(P.charge,1.6)*0.55);P.rCur=R;drawPurpleOrb(c,P.pur,R);
-      if(Math.random()<0.9){const a=rand(0,TAU),D=R*rand(3,4.5),life=0.3;spark(P.pur.x+Math.cos(a)*D,P.pur.y+Math.sin(a)*D,-Math.cos(a)*D/life,-Math.sin(a)*D/life,life,rand(1.4,3),Math.random()<0.5?VIO:'255,255,255',{drag:1,streak:0.05})}
-      glowText(c,'茈',P.pur.x,P.pur.y-R*2.2,Math.max(18,R*0.75),KF,'#fff','#b46bff',0.95,'800');
-    }
-  }
+  const r=P.r;let bp=P.blue,rp=P.red,rb=0,rr=0,rv=0;
+  P.dk=lerp(P.dk||0,[0,0.5,0.66,0.86][P.stage],1-Math.exp(-dt*5));P.wave=P.wave>0?P.wave+dt/0.75:0;if(P.wave>=1)P.wave=0;
+  if(P.stage<3){P.kB=Math.min(1,P.kB+dt/0.5);if(P.stage===2)P.kR=Math.min(1,P.kR+dt/0.42);const w=1+0.035*Math.sin(P.t*17);rb=r*easeOutBack(P.kB)*w;rr=P.stage===2?r*easeOutBack(P.kR)*(2-w):0}
+  else if(P.merge<1){ // 서로를 돌며 점점 빠르게 가까워짐
+    P.merge=Math.min(1,P.merge+dt/PMERGE);const q=P.merge,ang=q*q*TAU*2.4,s=(1+0.75*Math.sin(Math.PI*clamp(q*1.5)))*(1-Math.pow(q,2.6)),rot=v=>{const x=v.x-P.pur.x,y=v.y-P.pur.y;return{x:P.pur.x+(x*Math.cos(ang)-y*Math.sin(ang))*s,y:P.pur.y+(x*Math.sin(ang)+y*Math.cos(ang))*s}};
+    bp=rot(P.blue);rp=rot(P.red);rb=rr=r*(1-0.3*q);
+    if(P.merge>=1&&!P.merged){P.merged=true;P.wave=0.001;banner('虚式「茈」','#c27dff',1.9);flash('rgba(214,170,255,1)',0.6,0.35);shake(12);SFX.boom(0.7);SFX.impact(0.6);SFX.zap(0.8);osc({f:523,dur:1.6,peak:0.07,wet:0.9});osc({f:740,dur:1.6,peak:0.05,wet:0.9});burst(P.pur,46,520,VIO,{life:0.7,size:3,streak:0.035})}
+  }else rb=rr=0;
+  if(P.stage===3&&P.merged){const g=clamp(P.charge/0.22);rv=r*(1.2+Math.min(P.charge,1.6)*0.55)*(0.35+0.65*easeOutBack(g))*(1+0.03*Math.sin(P.t*31));P.rCur=rv;if(P.charge>0.5)S.shakeA=Math.max(S.shakeA,Math.min(P.charge,2)*1.1)}
+  const near=[];if(P.kB>0&&rb)near.push([bp,rb,BLUE,1]);if(rr)near.push([rp,rr,RED,-1]);if(rv)near.push([P.pur,rv,VIO,1]);
+  if(!glPost(c,'ORB',{uT:P.t+3,uB0:glAt(bp),uR0:glAt(rp),uP0:glAt(P.pur),uBr:rb/m,uRr:rr/m,uPr:rv/m,uD:P.dk,uW:P.wave,uCh:clamp(P.charge/1.2)})){if(rb)drawOrb(c,bp,rb,BLUE);if(rr)drawOrb(c,rp,rr,RED);if(rv)drawPurpleOrb(c,P.pur,rv)}
+  for(const[p,R,col,d]of near)if(Math.random()<dt*48){const a=rand(0,TAU),D=R*rand(2.6,4.6),l=rand(0.3,0.5),v=D/l;d>0?spark(p.x+Math.cos(a)*D,p.y+Math.sin(a)*D,-Math.cos(a)*v,-Math.sin(a)*v,l,rand(1,2.4),Math.random()<0.4?'255,255,255':col,{drag:1,streak:0.045}):spark(p.x,p.y,Math.cos(a)*v,Math.sin(a)*v,l,rand(1,2.4),Math.random()<0.4?'255,220,200':col,{drag:0.97,streak:0.045})}
+  if(P.stage===3&&!P.merged||rv&&Math.random()<0.55){ // 구슬 사이, 구슬 둘레로 튀는 번개
+    c.save();c.globalCompositeOperation='lighter';c.lineJoin='round';const n=rv?2:3;for(let i=0;i<n;i++){const A=rv?P.pur:bp,a=rv?rand(0,TAU):Math.atan2(rp.y-bp.y,rp.x-bp.x),L=rv?rv*rand(1.1,2.4):d2(bp,rp),j=jag(A.x+(rv?Math.cos(a)*rv*0.9:0),A.y+(rv?Math.sin(a)*rv*0.9:0),a,L,8,0.5);if(!rv)j.push([rp.x,rp.y]);poly(c,j);c.strokeStyle='rgba(150,60,255,.4)';c.lineWidth=m*0.012;c.stroke();c.strokeStyle='rgba(245,225,255,.95)';c.lineWidth=m*0.0032;c.stroke()}c.restore()}
+  const ta=clamp(P.st/0.25)*clamp((1.7-P.st)/0.4),lab=P.stage===1?['蒼',bp,'#4fa4ff',rb]:P.stage===2?['赫',rp,'#ff4a4a',rr]:null;
+  if(lab)glowText(c,lab[0],lab[1].x,lab[1].y-Math.max(lab[3],r)*2.5,Math.max(20,r*1.15),KF,'#fff',lab[2],ta,'800');
 }
-function firePurple(){
+function firePurpleFlat(){ // WebGL이 안 되는 기기용
   const P=S.purple;if(P.stage!==3||!P.merged)return;
   const p={...P.pur},r0=P.rCur||40;hum?.stop();hum=null;P.stage=0;P.auto=false;P.last='fire';
   SFX.whoosh(0.35,true,1);SFX.zap(1);SFX.boom(1.2,0.28);SFX.crack(0.8);
@@ -440,9 +442,65 @@ function firePurple(){
   }});
   after(0.42,()=>{flash('#ffffff',1,0.7);flash('rgba(170,80,255,1)',0.5,1.2);shake(32);S.cracks.push({...makeCracks(p.x,p.y),t:0,dur:2.8});burst(p,120,900,VIO,{life:1.1,size:4,streak:0.04})});
 }
+// ---------- 「자」 발사: 임팩트 컷 → 구체가 화면을 삼킴 → 하얀 정적 → 내 뒤 벽에 뚫린 거대한 굴 → 닫힘 ----------
+const VT2={hit:0.16,full:0.95,white:1.2,open:1.42,close:5.1,end:6};
+function firePurple(){
+  const P=S.purple;if(P.stage!==3||!P.merged)return;if(!GLV.init()){firePurpleFlat();return}
+  hum?.stop();hum=null;P.stage=0;P.auto=false;P.last='fire';S.banners=S.banners.filter(b=>b.type!=='tech');S.flashes.length=0;
+  S.vio={t:0,x:P.pur.x,y:P.pur.y,r:(P.rCur||40)/Math.min(W,H),n:0,deb:[],hx:W/2};
+}
+function vioHole(X){ // 굴의 위치와 크기: 얼굴이 가까워도 가려지지 않게 머리 높이와 몸 너비에 맞춤
+  const b=hasMask()?maskScr():null,L=W>H,m=Math.min(W,H);let x=W/2,y=H*(L?0.44:0.40),r=L?0.45:0.485;
+  if(b){x=clamp((b.x0+b.x1)/2,W*0.36,W*0.64);y=clamp(b.y0+H*(L?0.2:0.08),H*(L?0.3:0.25),y);r=clamp((b.x1-b.x0)/2/m*(L?1.2:1),r,L?0.85:0.6)}
+  const k=X.t<VT2.open||X.hy==null?1:0.05;X.hx=lerp(X.hx,x,k);X.hy=lerp(X.hy??y,y,k);X.hr=lerp(X.hr??r,r,k);return{x:X.hx,y:X.hy,r:X.hr}}
+function roar(d){ // 끝까지 커지다가 뚝 끊기는 으르렁 소리
+  const c=Snd.ctx;if(!c)return;const t=c.currentTime,g=c.createGain(),f=c.createBiquadFilter(),s=c.createBufferSource(),e=t+d+0.06;s.buffer=Snd.nb;s.loop=true;f.type='lowpass';f.Q.value=1.5;f.frequency.setValueAtTime(260,t);f.frequency.exponentialRampToValueAtTime(5200,t+d);
+  g.gain.setValueAtTime(0.3,t);g.gain.linearRampToValueAtTime(0.85,t+d*0.94);g.gain.linearRampToValueAtTime(0.0001,e);s.connect(f);f.connect(g);s.start(t);s.stop(e);
+  for(const h of[46,46.8,69]){const o=c.createOscillator(),k=c.createGain();o.type='sawtooth';o.frequency.setValueAtTime(h,t);o.frequency.exponentialRampToValueAtTime(h*3,t+d);k.gain.value=0.2;o.connect(k);k.connect(f);o.start(t);o.stop(e)}out(g,0.05);
+}
+const VIO_CUES=[
+  [0,()=>{SFX.crack(1);SFX.impact(1);osc({type:'sawtooth',f:2600,f2:55,dur:0.5,peak:0.16,wet:0.35});shake(14)}],
+  [VT2.hit,()=>{const d=VT2.white-VT2.hit+0.04;noise({type:'bandpass',f:170,f2:5200,Q:0.8,dur:d,a:d*0.93,peak:0.6,wet:0.12});osc({type:'sawtooth',f:34,f2:150,dur:d,a:d*0.9,peak:0.17,wet:0.1});osc({f:66,f2:36,dur:d,a:0.04,peak:0.6,wet:0.1});roar(d);SFX.zap(1.4);SFX.zap(1.6,0.3);SFX.zap(1.9,0.62)}],
+  [VT2.white,()=>{osc({f:3136,dur:2.4,a:0.01,peak:0.035,wet:0.8});osc({f:4699,dur:1.8,a:0.01,peak:0.015,wet:0.8})}],
+  [VT2.open,X=>{ // 빛이 걷히고 뒤늦게 덮쳐 오는 폭음, 무너지는 소리
+    SFX.boom(1.4);SFX.impact(0.8);osc({f:44,f2:25,dur:3.4,a:0.02,peak:0.7,wet:0.4});noise({type:'lowpass',f:420,f2:70,dur:3.4,a:0.05,peak:0.6,wet:0.4});SFX.bell(62,0.6,0.05);
+    for(const f of[55,55.7,82.6])osc({type:'triangle',f,dur:9,a:0.9,peak:0.3,wet:0.5});noise({type:'bandpass',f:260,f2:150,Q:1.1,dur:8,a:1,peak:0.34,wet:0.5});for(const d of[1.3,2.1,2.6,3.3])SFX.zap(0.45,d+rand(0,0.2)); // 굴이 웅웅 울리는 소리
+    for(let i=0;i<16;i++){const u=i/16;noise({type:'bandpass',f:rand(260,1300),Q:2.4,dur:rand(0.05,0.13),a:0.003,peak:rand(0.12,0.34)*(1-u*0.6),wet:0.35,delay:0.35+u*2.5+rand(0,0.12)})}
+    shake(34);flash('#ffffff',1,0.6);vioDebris(X)}],
+  [VT2.close,()=>{const d=VT2.end-VT2.close;noise({type:'bandpass',f:380,f2:4600,Q:1.2,dur:d,a:d*0.92,peak:0.26,wet:0.4});osc({f:92,f2:620,dur:d,a:d*0.92,peak:0.12,wet:0.5})}],
+  [VT2.end,X=>{const q=vioHole(X);flash('rgba(196,140,255,1)',0.45,0.4);SFX.impact(0.35);SFX.chime(1046);burst(q,46,560,VIO,{life:0.7,size:3,streak:0.035});S.vio=null}],
+];
+function vioDebris(X){const q=vioHole(X),m=Math.min(W,H);
+  for(let i=0;i<34;i++){const a=rand(0,TAU),f=i%7===0,s=m*(f?rand(0.03,0.055):rand(0.008,0.026)),n=5+i%3,v=m*rand(0.15,0.9);X.deb.push({x:q.x+Math.cos(a)*q.r*m*rand(0.9,1.05),y:q.y+Math.sin(a)*q.r*m*rand(0.9,1.05),vx:Math.cos(a)*v,vy:Math.sin(a)*v-m*0.25,g:m*rand(0.9,1.5),rot:rand(0,TAU),vr:rand(-5,5),s,front:f,pts:Array.from({length:n},(_,k)=>{const b=(k+rand(-0.3,0.3))/n*TAU,r=rand(0.65,1);return[Math.cos(b)*r,Math.sin(b)*r]})})}}
+function vioUpdate(X,dt){
+  X.t+=dt;while(S.vio===X&&X.n<VIO_CUES.length&&X.t>=VIO_CUES[X.n][0])VIO_CUES[X.n++][1](X);
+  if(X.t>VT2.hit&&X.t<VT2.white)S.shakeA=Math.max(S.shakeA,4+10*clamp((X.t-VT2.hit)/0.8));
+  if(X.t<VT2.open)return;const q=vioHole(X),m=Math.min(W,H),R=q.r*m;
+  for(let i=X.deb.length-1;i>=0;i--){const d=X.deb[i];d.vy+=d.g*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.rot+=d.vr*dt;if(d.y>H+d.s*2)X.deb.splice(i,1)}
+  if(X.t<VT2.close){if(Math.random()<dt*22){const a=rand(0,TAU);spark(q.x+Math.cos(a)*R,q.y+Math.sin(a)*R,rand(-26,26),rand(-70,-15),rand(0.9,2),rand(0.8,2.2),Math.random()<0.3?'255,240,255':'190,120,255',{drag:0.99})}}
+  else if(Math.random()<dt*70){const a=rand(0,TAU),D=R*rand(0.9,1.5),l=rand(0.35,0.6);spark(q.x+Math.cos(a)*D,q.y+Math.sin(a)*D,-Math.cos(a)*D/l,-Math.sin(a)*D/l,l,rand(1,2.4),VIO,{drag:1,streak:0.05})}
+}
+function drawDebris(c,X,front){const m=Math.min(W,H);for(const d of X.deb){if(d.front!==front)continue;c.save();c.translate(d.x,d.y);c.rotate(d.rot);c.beginPath();d.pts.forEach((p,i)=>c[i?'lineTo':'moveTo'](p[0]*d.s,p[1]*d.s));c.closePath();c.fillStyle='#17111f';c.fill();c.clip();c.rotate(-d.rot);const a=Math.atan2(X.hy-d.y,X.hx-d.x);c.rotate(a);const g=c.createLinearGradient(-d.s*0.3,0,d.s,0);g.addColorStop(0,'rgba(120,40,230,0)');g.addColorStop(1,'rgba(200,140,255,.85)');c.fillStyle=g;c.fillRect(-d.s,-d.s,d.s*2,d.s*2);c.restore()}}
+function drawVio(c){
+  const X=S.vio;if(!X)return;const t=X.t,q=vioHole(X);
+  if(t<VT2.open){
+    const u=clamp((t-VT2.hit)/(VT2.full-VT2.hit)),e=Math.pow(u,2.5),k=ss(u),p={x:lerp(X.x,q.x,k),y:lerp(X.y,q.y,k)};
+    glPost(c,'BLAST',{uT:t*1.3+5,uP0:glAt(p),uPr:t<VT2.hit?X.r*(1+t*2.4):lerp(X.r*1.3,2.5,e)+0.9*clamp((t-VT2.full)/0.3),uD:1,uSp:0.15+0.85*ss(u*1.6),uK:ss((t-1)/0.19),uI:t<VT2.hit/2?1:t<VT2.hit?2:0,uZ:t*1.6});return}
+  const e=t-VT2.open,cl=ss((t-VT2.close)/(VT2.end-VT2.close)),lit=Math.max(0.24+0.05*Math.sin(t*3),Math.exp(-e*0.85),cl);
+  glPost(c,'CARVE',{uT:t,uP0:glAt(q),uPr:Math.max(0.001,q.r*(1+0.10*Math.exp(-e*5))*Math.pow(1-cl,1.2)),uG:lit,uD:0.85*(1-cl)});
+  drawDebris(c,X,false);
+  if(hasMask()){pctx.setTransform(1,0,0,1,0,0);pctx.clearRect(0,0,personCv.width,personCv.height);pctx.setTransform(DPR,0,0,DPR,0,0);drawVid(pctx,video);pctx.globalCompositeOperation='destination-in';drawVid(pctx,maskCv);lightPerson('vio');
+    c.save();drawVidMasked(c,cl);c.restore()}
+  drawDebris(c,X,true);
+  const ta=clamp((e-0.12)/0.16)*clamp((3-e)/0.5),m=Math.min(W,H);
+  if(ta>0){c.save();c.globalAlpha=ta*0.75;c.translate(W/2,H*0.15+m*0.06);c.scale(1,0.36);radial(c,0,0,m*0.55,[[0,'rgba(10,0,24,.95)'],[0.55,'rgba(10,0,24,.7)'],[1,'rgba(10,0,24,0)']]);c.restore();const sc=lerp(1.7,1,easeOut(clamp((e-0.12)/0.2)));
+    glowText(c,'虚式',W/2,H*0.15-m*0.045,m*0.07,KF,'#fff','#a24bff',ta,'800');glowText(c,'「茈」',W/2,H*0.15+m*0.10,m*0.17*sc,KF,'#fff','#a24bff',ta,'800')}
+}
+// 사람을 굴 앞에 다시 세움. 닫힐 때는 보라 조명을 서서히 원래 색으로
+function drawVidMasked(c,k){c.globalAlpha=1;c.drawImage(personCv,0,0,W,H);if(k<=0)return;pctx.setTransform(DPR,0,0,DPR,0,0);pctx.globalCompositeOperation='source-over';drawVid(pctx,video);pctx.globalCompositeOperation='destination-in';drawVid(pctx,maskCv);pctx.globalCompositeOperation='source-over';c.globalAlpha=k;c.drawImage(personCv,0,0,W,H)}
 function autoPurple(){
-  cancelPurple(true);const P=S.purple;P.hand=null;P.anchor={x:W/2,y:H*0.45};setStage(1);P.auto=true;
-  after(0.9,()=>{if(P.auto)setStage(2)});after(1.8,()=>{if(P.auto){setStage(3);P.auto=true}});after(3.1,()=>{if(P.auto&&P.stage===3)firePurple()});
+  cancelPurple(true);const P=S.purple,id=P.tok=(P.tok||0)+1,on=()=>P.auto&&P.tok===id;P.hand=null;P.anchor={x:W/2,y:H*(W>H?0.6:0.64)};setStage(1);P.auto=true;
+  after(1.2,()=>{if(on())setStage(2)});after(2.4,()=>{if(on()){setStage(3);P.auto=true}}); // 발사는 기가 다 모이면 purpleUpdate에서
 }
 
 // ====================== 단발 술식 ======================
@@ -587,7 +645,7 @@ function drawShrineScene(c,D,dt){
   const vg=c.createRadialGradient(W/2,H*0.5,Math.min(W,H)*0.42,W/2,H/2,DIAG*0.62);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.66)');c.fillStyle=vg;c.fillRect(-W,-H,W*3,H*3);
 }
 // 나를 장면 빛에 맞춤: 신사 쪽에서 오는 붉은 뒷빛, 몸은 어둡게, 발밑은 안개
-const LIT={shrine:[['#b98a88','#94605f','#451a1e'],'#8c0f10','#ff6a45'],void:[['#e4ecff','#b9caf0','#46589a'],'#2457e8','#e2f1ff']};
+const LIT={shrine:[['#b98a88','#94605f','#451a1e'],'#8c0f10','#ff6a45'],void:[['#e4ecff','#b9caf0','#46589a'],'#2457e8','#e2f1ff'],vio:[['#efe2ff','#b79be8','#4b3388'],'#7a1cf0','#f3e2ff']};
 function lightPerson(kind){const L=LIT[kind];
   const p=pctx,n=110,r=n/W,h=hlctx,bx=maskScr(),cx=bx?(bx.x0+bx.x1)/2:W/2;
   p.globalCompositeOperation='multiply';let g=p.createLinearGradient(0,0,0,H);L[0].forEach((x,i)=>g.addColorStop(i/2,x));p.fillStyle=g;p.fillRect(0,0,W,H);
@@ -770,13 +828,79 @@ void main(){float m=min(uR.x,uR.y),M=max(uR.x,uR.y);vec2 c=uC/uR,dl=v-c,p=(v*uR-
     wh=mix(vec3(.50,.45,.84),wh,smoothstep(-.4,1.7,D));wh*=1.-.30*smoothstep(.45,1.15,length(dl*vec2(1.,1.1)));
     col=mix(col,wh,a*.985);}
   col+=(h2(gl_FragCoord.xy*.71+fract(uT)*3.1)-.5)*.022;gl_FragColor=vec4(col,1.);}`,
+  // 5) 허식 「자」 공통: 방 사진 읽기, 에너지 구슬 하나 그리기 (d: +1 빨아들임, -1 밀어냄)
+  PFN:`uniform sampler2D uV;
+float rdg(float x){return 1.-abs(2.*x-1.);}
+vec3 room(vec2 f){return texture2D(uV,clamp(f/uR,.001,.999)).rgb;}
+vec3 ball(vec2 q,vec3 cA,vec3 cB,vec3 cC,float d,float sd,float zm,float ray){
+  float r=length(q)+1e-4,a=atan(q.y,q.x)/TAU,l=log(r);vec3 c=vec3(0.);if(r>9.)return c;
+  if(r<1.08){float z=sqrt(max(0.,1.-r*r));vec2 sp=rot(uT*.8*d)*q*(1.2-.45*z)*zm,w=texture2D(uN,sp*.13+sd+uT*.05).rg-.5;
+    float n=texture2D(uN,sp*.19+w*.55-uT*.07*d+sd).g,f1=pow(rdg(texture2D(uN,sp*.15+w*.85+uT*.06).r),8.),f2=pow(rdg(texture2D(uN,sp*.30-w*.75-uT*.11+sd).b),13.),fr=pow(1.-z,1.5);
+    vec3 b=mix(cA,cB,smoothstep(.34,.74,n))*(.28+1.35*fr)+mix(cC,vec3(1.),f1*.8)*f1*1.15+vec3(1.)*f2*1.5+mix(cB,vec3(1.),.35)*pow(fr,2.5)*1.5;
+    b+=mix(cC,vec3(1.),.85)*(exp(-r*r*9.)*2.2+exp(-r*r*2.6)*.35)/zm;c+=b*smoothstep(1.06,.97,r);}
+  float o=smoothstep(.93,1.05,r),e=exp(-max(r-1.,0.)*.95);
+  float s1=texture2D(uN,vec2(a*2.+l*.50*d,a*2.+l*1.5+uT*.75*d)).r,s2=texture2D(uN,vec2(a*3.-l*.35*d+.4,a*3.+l*2.1+uT*1.05*d)).g,s3=texture2D(uN,vec2(a*7.+sd,l*.10-uT*.30)).r,s4=texture2D(uN,vec2(a*13.+sd,l*.07-uT*.42)).g;
+  float arm=pow(clamp(s1*.66+s2*.5,0.,1.),5.)*5.5,rays=pow(s3,6.)*5.+pow(s4,9.)*12.;
+  c+=mix(cB,vec3(1.),clamp(arm*.35,0.,.75))*mix(arm,rays,ray)*e*o*.85;
+  c+=cB*(.20/(r*r*.42+.10)+.07*exp(-r*.45))*o*smoothstep(9.,2.,r);
+  return c;}
+const vec3 BA=vec3(.00,.05,.55),BB=vec3(.05,.42,1.),BC=vec3(.45,.86,1.),RA=vec3(.45,.0,.01),RB=vec3(1.,.07,.05),RC=vec3(1.,.55,.32),PA=vec3(.16,.0,.55),PB=vec3(.56,.10,1.),PC=vec3(.95,.48,1.);
+`,
+  // 구슬을 모으는 동안: 공간이 휘고 구슬 빛이 방을 비춤. uD 어두워진 정도, uW 합쳐질 때의 충격파
+  ORB:`uniform vec2 uB0,uR0,uP0;uniform float uBr,uRr,uPr,uD,uW,uCh;
+void main(){vec2 f=gl_FragCoord.xy,ds=vec2(0.);float m=min(uR.x,uR.y);vec2 b=f-uB0,r=f-uR0,p=f-uP0;float rb=length(b)/(m*max(uBr,1e-4)),rr=length(r)/(m*max(uRr,1e-4)),rp=length(p)/(m*max(uPr,1e-4)),kb=step(.002,uBr),kr=step(.002,uRr),kp=step(.002,uPr);
+  float g=kb/(rb*rb*1.05+.9);g*=.72;ds+=rot(1.1*g)*b*(1.+.8*g)-b;g=kr*exp(-rr*rr*.13);ds-=r*.68*g;g=kp/(rp*rp*1.1+.9);ds+=rot(-1.7*g)*p*(1.+.95*g)-p;
+  if(uW>.001){float w=length(p)/m-uW*1.7,q=exp(-w*w*150.)*(1.-uW);ds-=normalize(p+1e-3)*q*.085*m;}
+  vec3 s=vec3(room(f+ds*1.09).r,room(f+ds).g,room(f+ds*.91).b);
+  vec3 L=BB*kb*2.3/(1.+rb*rb*.085)+RB*kr*2.3/(1.+rr*rr*.085)+vec3(.58,.20,1.)*kp*(1.35+uCh*.45)/(1.+rp*rp*.13);
+  float y=dot(s,vec3(.3,.59,.11));vec3 c=mix(s,vec3(y),uD*.55)*(mix(vec3(1.),vec3(.085,.075,.16),uD)+L*(.25+.75*uD));
+  c*=1.-kp*.82*exp(-max(rp-1.,0.)*.95)*smoothstep(.0,.6,uCh+.35);
+  float in1=max(max(kb*smoothstep(1.05,.92,rb),kr*smoothstep(1.05,.92,rr)),kp*smoothstep(1.05,.94,rp));c*=1.-.93*in1;
+  vec3 e=vec3(0.);if(kb>0.)e+=ball(b/(m*uBr),BA,BB,BC,1.,.13,1.,0.)*min(1.,uBr*60.);if(kr>0.)e+=ball(r/(m*uRr),RA,RB,RC,-1.,.57,1.,.8)*min(1.,uRr*60.);
+  if(kp>0.){vec2 q=p/(m*uPr);e+=ball(q,PA,PB,PC,1.,.31,1.15,.35)*(1.+.25*uCh);
+    float a=atan(q.y,q.x)/TAU,l=log(rp),t1=pow(texture2D(uN,vec2(a*2.+l*.8,a*2.+l*1.7+uT*1.1)).b,6.)*9.,t2=pow(texture2D(uN,vec2(a*2.+l*.8+.5,a*2.+l*1.7+uT*1.1+.37)).r,6.)*9.,k=exp(-abs(rp-1.35)*2.1);e+=(BB*1.4*t1+RB*1.4*t2)*k;} // 파랑과 빨강이 아직 섞여 돎
+  if(uW>.001){float w=length(p)/m-uW*1.7;e+=vec3(.7,.45,1.)*exp(-w*w*260.)*(1.-uW)*(1.-uW)*1.6;}
+  e=tone(e*1.1);c=1.-(1.-min(c,1.))*(1.-e);gl_FragColor=vec4(c+(h2(f*.71+fract(uT))-.5)*.018,1.);}`,
+  // 발사: 거대한 구체가 덮쳐 옴. uSp 속도감, uK 하얘짐, uI 임팩트 컷(1 흰 바탕, 2 검은 바탕)
+  BLAST:`uniform vec2 uP0;uniform float uPr,uD,uSp,uK,uI,uZ;
+void main(){vec2 f=gl_FragCoord.xy,p=f-uP0;float m=min(uR.x,uR.y),r=length(p)/m+1e-4,a=atan(p.y,p.x)/TAU,l=log(r),R=max(uPr,1e-4);vec2 q=p/(m*R);float rq=r/R;
+  vec3 s=vec3(0.);float j=h2(f*.37+fract(uT)*5.)*.8;for(int i=0;i<8;i++){float k=(float(i)+j)/8.;s+=room(uP0+p*(1.-k*.34*uSp)*(1.-.35*uSp*exp(-max(rq-1.,0.)*2.)));}s/=8.;
+  if(uI>.5){float y=dot(s,vec3(.3,.59,.11)),n=texture2D(uN,vec2(a*9.,l*.05)).r,sl=smoothstep(.60,.72,n)*smoothstep(.12,.75,r-R*.9),t=smoothstep(.40,.46,y+.10*(n-.5));
+    vec3 c=uI<1.5?mix(vec3(.02,.0,.05),vec3(1.),max(t,sl)):mix(vec3(.02,.0,.04),vec3(.62,.16,1.),t*.85)+vec3(1.)*sl;
+    float o=smoothstep(1.02,.99,rq),h=smoothstep(.80,.77,rq);vec3 k1=uI<1.5?vec3(.03,.0,.08):vec3(1.),k2=uI<1.5?vec3(.60,.12,1.):vec3(.45,.03,.95);c=mix(c,mix(k1,k2,h),o);c=mix(c,vec3(1.),smoothstep(.42,.36,rq));gl_FragColor=vec4(c,1.);return;}
+  float y=dot(s,vec3(.3,.59,.11));vec3 c=mix(s,vec3(y),.6*uD)*(mix(vec3(1.),vec3(.10,.07,.20),uD)+vec3(.62,.22,1.)*2.6/(1.+max(rq-1.,0.)*max(rq-1.,0.)*3.)*uD);
+  c*=1.-.9*exp(-max(rq-1.,0.)*3.2)*uD;c*=1.-.97*smoothstep(1.03,.96,rq);
+  float s1=pow(texture2D(uN,vec2(a*9.,l*.045-uZ*.16)).r,8.)*9.,s2=pow(texture2D(uN,vec2(a*17.+.3,l*.03-uZ*.24)).a,10.)*14.;
+  vec3 e=(mix(vec3(.6,.3,1.),vec3(1.),.6)*s1+vec3(1.)*s2)*uSp*smoothstep(.0,.5,r-R)*1.3;
+  e+=ball(q,PA,PB,PC,1.,.31,1.15+R*1.7,.5)*mix(1.1,.75,smoothstep(.3,1.2,R));
+  if(rq<1.05){float v=smoothstep(.12,1.3,R)*smoothstep(1.05,.9,rq),n1=texture2D(uN,vec2(a*3.+l*.25,l*.34-uZ*.55)).r,n2=texture2D(uN,vec2(a*5.-l*.2,l*.5-uZ*.8+.4)).g,n3=texture2D(uN,vec2(a*2.+l*.4,l*.42-uZ*.7)).b; // 안쪽: 바깥으로 쏟아지는 플라스마
+    float h=pow(rdg(n1),7.),w=pow(rdg(n2),10.),d=pow(rdg(n3),12.);vec3 fl=mix(PA*.55,PB*.85,smoothstep(.38,.78,n2))*(.15+n1*n1*1.5)+PB*h*1.1+PC*pow(h,3.)*.9+vec3(1.)*w*w*1.6+mix(BB,RB,smoothstep(.45,.55,n3))*pow(n1,7.)*2.2;fl*=1.-.96*d;e=mix(e,fl+mix(PC,vec3(1.),.7)*exp(-r*r*16./(R*R))*1.7,v*.95);}
+  e=tone(e*1.15);c=1.-(1.-min(c,1.))*(1.-e);c=mix(c,vec3(1.,.985,1.),uK);gl_FragColor=vec4(c+(h2(f*.71+fract(uT))-.5)*.02,1.);}`,
+  // 지나간 자리: 벽 여러 겹을 뚫고 지나간 둥근 굴. uPr 굴 크기, uG 가장자리의 뜨거움
+  CARVE:`uniform vec2 uP0;uniform float uPr,uG,uD;
+void main(){vec2 f=gl_FragCoord.xy,p=f-uP0;float m=min(uR.x,uR.y),r=length(p)/m+1e-4,a=atan(p.y,p.x)/TAU,l=log(r);
+  float n1=texture2D(uN,vec2(a*2.,.31)).r-.5,n2=texture2D(uN,vec2(a*6.,.73)).g-.5,n3=texture2D(uN,vec2(a*17.,.12)).a-.5,E=uPr*(1.+.075*n1+.045*n2+.018*n3),x=E-r;
+  vec3 s=room(f-p*.09*exp(-max(-x,0.)*6.)*uG);float y=dot(s,vec3(.3,.59,.11));vec3 c,V=vec3(.52,.15,1.);
+  if(x<0.){float o=-x,cn=rdg(texture2D(uN,vec2(a*5.+l*.12,l*.05+.62)).g),ck=pow(cn,34.)*exp(-o*7.),so=exp(-o*6.);
+    c=mix(s,vec3(y),.5*uD)*mix(1.,.30,uD)*(1.-.6*so)+s*V*exp(-o*3.)*1.5*uG;c*=1.-.85*pow(cn,14.)*exp(-o*5.);c+=vec3(.72,.34,1.)*ck*2.4*uG+V*exp(-o*15.)*.6*uG;}
+  else{float z=E/r;vec2 ax=vec2(.10,.17)*uPr;for(int i=0;i<3;i++){float rr=length(p/m-ax*(1.-1./z))+1e-4;z=max(1.,E/rr);}vec2 pp=p/m-ax*(1.-1./z);r=length(pp)+1e-4;a=atan(pp.y,pp.x)/TAU;float w=(z-1.)*1.05,id=floor(w),k0=fract(id*.618+.1);w+=(texture2D(uN,vec2(a*3.+k0,k0)).r-.5)*.16+(texture2D(uN,vec2(a*13.+k0,.4+k0)).g-.5)*.06;id=floor(w);k0=fract(id*.618+.1);float fz=fract(w),aa=min(.45,w*w*.006+.012);
+    float t1=texture2D(uN,vec2(a*3.+k0,z*.75+k0)).r,t2=texture2D(uN,vec2(a*9.+k0,z*2.3)).g,t3=texture2D(uN,vec2(a*12.,z*.16+k0)).b,t4=texture2D(uN,vec2(a*5.-k0,z*1.5)).a,wl=smoothstep(.0,aa,fz)*smoothstep(.60+aa,.60,fz),li=exp(-w*.30);
+    float ch=t1*.5+t4*.3+t2*.2,bl=smoothstep(.44,.52,ch)*.55+smoothstep(.54,.62,ch)*.45,ed=exp(-abs(ch-.49)*60.)+exp(-abs(ch-.58)*70.); // 깨져서 층이 진 콘크리트
+    vec3 st=mix(vec3(.050,.042,.070),vec3(.27,.235,.33),bl)*(.65+.55*t3)*(.55+.9*t2)*(1.12-.75*smoothstep(.0,.6,fz))*(1.-.55*ed);if(id<.5)st=mix(st,st*3.*room(uP0+p/length(p)*E*m*1.12)+.015,.7); // 첫 벽은 내 방 벽 색
+    float ck2=pow(rdg(texture2D(uN,vec2(a*4.+k0*2.,z*.8+k0)).r),18.);st*=1.-.85*ck2;st+=V*ck2*uG*uG*1.5; // 달궈진 금
+    vec3 gp=vec3(.010,.004,.024)+V*.10*pow(texture2D(uN,vec2(a*3.-k0,z*.7)).b,2.);c=mix(gp,st*(vec3(.9,.8,1.15)+V*1.1*uG),wl)*(.25+1.25*li);
+    float eg=exp(-abs(fz-.60)*(26.+20.*(1.-uG)))+exp(-fz*34.)*step(.5,id);c+=mix(V,vec3(1.,.85,1.),eg*eg*uG)*eg*(.22+1.15*uG)*(.35+.9*t1)*smoothstep(9.,2.5,w);
+    float q=r/E,hz=texture2D(uN,vec2(a*2.+log(z)*.3,log(z)*.5-uT*.06)).r;c+=V*pow(hz,3.)*.55*(.3+.7*uG)*smoothstep(0.,.8,log(z));
+    c=mix(c,vec3(.30,.10,.62),smoothstep(.20,.06,q)*.85);c+=V*exp(-q*7.)*1.1+vec3(1.,.9,1.)*exp(-q*q*420.)*1.7;c+=vec3(.8,.5,1.)*pow(texture2D(uN,vec2(a*5.,.2+uT*.02)).r,5.)*exp(-q*3.6)*2.2;c*=1.-.6*exp(-x*30.);c=tone(c*1.3);}
+  float h=exp(-abs(x)*mix(150.,55.,uG));c+=mix(V,vec3(1.,.93,1.),h*uG)*h*(.30+1.35*uG);
+  gl_FragColor=vec4(c+(h2(f*.71+fract(uT))-.5)*.02,1.);}`,
   init(){
     if(this.g||this.bad)return !!this.g;
     try{
       const c=document.createElement('canvas'),g=c.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'high-performance'});
       if(!g)throw 0;const hp=g.getShaderPrecisionFormat(g.FRAGMENT_SHADER,g.HIGH_FLOAT);if(!hp||hp.precision<20)throw 0;
       const sh=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(o));return o},vs=sh(g.VERTEX_SHADER,this.VS);
-      this.p={};for(const k of['SUCK','TUN','HOLE','FIN']){const p=g.createProgram();g.attachShader(p,vs);g.attachShader(p,sh(g.FRAGMENT_SHADER,this.HEAD+this[k]));g.bindAttribLocation(p,0,'a');g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(p));
+      this.p={};for(const k of['SUCK','TUN','HOLE','FIN','ORB','BLAST','CARVE']){const p=g.createProgram();g.attachShader(p,vs);g.attachShader(p,sh(g.FRAGMENT_SHADER,this.HEAD+(/ORB|BLAST|CARVE/.test(k)?this.PFN:'')+this[k]));g.bindAttribLocation(p,0,'a');g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(p));
         const u={};for(let i=0,n=g.getProgramParameter(p,g.ACTIVE_UNIFORMS);i<n;i++){const a=g.getActiveUniform(p,i).name;u[a]=g.getUniformLocation(p,a)}this.p[k]={p,u}}
       g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
       const tex=(w,f)=>{const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,w);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,w);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);return t};
@@ -799,9 +923,11 @@ void main(){float m=min(uR.x,uR.y),M=max(uR.x,uR.y);vec2 c=uC/uR,dl=v-c,p=(v*uR-
   pass(name,U,toB){const g=this.g,P=this.p[name],w=toB?this.bw:this.cv.width,h=toB?this.bh:this.cv.height;
     g.bindFramebuffer(g.FRAMEBUFFER,toB?this.fb:null);if(toB)g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,this.tB,0);g.viewport(0,0,w,h);g.useProgram(P.p);
     const T=[['uN',this.tN],['uV',this.tV],['uB',toB?null:this.tB],['uS',this.tS]];T.forEach(([k,t],i)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,t);if(P.u[k])g.uniform1i(P.u[k],i)});
-    g.uniform2f(P.u.uR,w,h);for(const k in U){const l=P.u[k],x=U[k];if(l==null)continue;if(k==='uC')g.uniform2f(l,x[0]*w,(1-x[1])*h);else g.uniform1f(l,x)}
+    g.uniform2f(P.u.uR,w,h);for(const k in U){const l=P.u[k],x=U[k];if(l==null)continue;if(x.length)g.uniform2f(l,x[0]*w,(1-x[1])*h);else g.uniform1f(l,x)}
     g.drawArrays(g.TRIANGLES,0,3)},
   up(t,src,lum){const g=this.g;g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,t);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,!lum);const f=lum?g.LUMINANCE:g.RGB;g.texImage2D(g.TEXTURE_2D,0,f,f,g.UNSIGNED_BYTE,src);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false)},
+  // 지금 화면(tex)을 재료로 써서 화면 전체를 다시 그림. 느린 기기에서는 해상도를 낮춤
+  fx(name,w,h,U,tex){if(!this.init())return null;const s=Math.min(1,1700/Math.max(w,h))*clamp(this.q/0.55,0.66,1);this.size(Math.round(w*s),Math.round(h*s));this.up(this.tV,tex);this.pass(name,U,false);return this.cv},
   // 한 장면을 그려서 2D 캔버스로 옮길 수 있는 캔버스를 돌려줌
   draw(name,w,h,U,tex){if(!this.init())return null;const s=Math.min(1,1500/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);this.size(w,h);
     if(!this.hasS&&splatImg.complete&&splatImg.naturalWidth){this.up(this.tS,splatImg,true);this.hasS=true}
@@ -903,7 +1029,7 @@ const isHorn=h=>h.pose==='horns';
 const sukHand=h=>(h.f.index.ext||(h.f.index.st>0.85&&h.f.index.al>0.3))&&!h.f.middle.ext&&!h.f.ring.ext;
 function gestures(hs,now){
   const dt=clamp((now-G.lastT)/1000,0.005,0.2);G.lastT=now;const P=S.purple;
-  const CD=S.domain;if(CD&&CD.cine&&!CD.closing&&CD.age<CD.oa||S.black)return; // 컷신·흑섬 중엔 다른 술식 잠금
+  const CD=S.domain;if(CD&&CD.cine&&!CD.closing&&CD.age<CD.oa||S.black||S.vio&&S.vio.t<VT2.open+0.5)return; // 컷신·흑섬·「자」 발사 중엔 다른 술식 잠금
   for(const h of hs){if(h.pose==='fist'){if(!h.fistS||now-h.fistT>220)h.fistS=now;h.fistT=now}if(h.pose==='open')h.openT=now}
   // 영역전개 「복마어주자」: 두 손을 세워 검지 끝끼리 맞대고 중지·약지는 접기
   let sc=false,spos=null;
@@ -929,7 +1055,7 @@ function gestures(hs,now){
   purpleLogic(hs,dt);
 }
 function purpleLogic(hs,dt){
-  const P=S.purple;if(P.auto)return;
+  const P=S.purple;if(P.auto||S.vio)return;
   let h=null;
   if(P.stage>0){let bd=1e9;for(const x of hs){const d=d2(x.ctr,P.anchor);if(d<bd){bd=d;h=x}}if(h&&bd>h.scale*4)h=null}
   else h=performance.now()-(G.sukT||0)<700?null:hs.find(x=>x.pose==='point')||null;
@@ -1508,7 +1634,7 @@ function igniteAura(a){
   burst(a.p,26,a.s*6,AURA,{life:0.6,size:3.5,streak:0.03});
   addFx({layer:'fg',dur:0.45,draw(c,t,k){c.globalCompositeOperation='lighter';c.strokeStyle=`rgba(${AURA},${(1-k)*0.9})`;c.lineWidth=(1-k)*a.s*0.22+1;c.beginPath();c.arc(a.p.x,a.p.y,a.s*(0.6+easeOut(k)*2.6),0,TAU);c.stroke()}});
 }
-const auraLocked=now=>{const D=S.domain;return S.black||S.purple.stage>0||(D&&D.cine&&D.age<D.oa&&!D.closing)||now-(G.sukT||0)<700};
+const auraLocked=now=>{const D=S.domain;return S.black||S.vio||S.purple.stage>0||(D&&D.cine&&D.age<D.oa&&!D.closing)||now-(G.sukT||0)<700};
 function auraUpdate(dt){
   const now=T*1000,lock=auraLocked(now),taken=new Set();
   for(const h of S.hands){
@@ -1592,7 +1718,7 @@ function render(dt){
   const B=S.black;if(B&&INK&&B.t<BF.burst){bfClip(c,B);return}
   if(video.readyState>=2&&S.shakeA>0.6){screenT(c);drawVid(c,video)} // 흔들릴 때 가장자리 빈틈 메우기
   sceneT(c);if(video.readyState>=2)drawVid(c,video);if(D)drawDomain(c,D,dt);drawFx(c,'bg');drawParts(c,'bg');if(D&&segReady&&opts.seg)drawPerson(c,D);
-  sceneT(c);drawAura(c);drawPurple(c,dt);drawFx(c,'fg');drawParts(c,'fg');if(opts.dots&&!B)drawHands(c);
+  sceneT(c);drawAura(c);drawPurple(c,dt);drawVio(c);drawFx(c,'fg');drawParts(c,'fg');if(opts.dots&&!B)drawHands(c);
   if(S.splits.length)applySplits();if(S.shatters.length)applyShatter();
   sceneT(c);drawFx(c,'top');if(B)bfScene(c,B);
   screenT(c);drawCracks(c);drawFlashes(c);drawBars(c);drawBanners(c);
@@ -1605,7 +1731,7 @@ function frame(){
   if(running&&video.readyState>=2){updCover();
     if(models.hands&&video.currentTime!==lastVT){lastVT=video.currentTime;
       try{processHands(models.hands.detectForVideo(video,now),now)}catch(e){console.warn(e)}
-      if(models.seg&&opts.seg&&S.domain)runSeg(now)}}
+      if(models.seg&&opts.seg&&(S.domain||(S.vio||S.purple.stage===3)&&(S.vio?.t>1||++G.segN%6===0)))runSeg(now)}}
   update(dt);render(dt);
   if(now-hudT>200){hudT=now;hud()}
 }
@@ -1682,7 +1808,7 @@ $('fileIn').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;audioIni
 $('bFlip').onclick=()=>{facing=facing==='user'?'environment':'user';startCam()};
 $('bEnd').onclick=closeDomain;$('bSkip').onclick=skipCine;
 setTimeout(()=>{if(!NOISE){NOISE=makeNoise(256);GRAIN=makeGrain(128)}},800);
-setTimeout(()=>{if(GLV.init())for(const k of['SUCK','TUN','HOLE'])GLV.draw(k,64,64,{uT:0,uC:[0.5,0.5],uH:0.1,uA:1,uW:1})},1500); // 미리 한 번 그려 두면 첫 발동 때 안 끊김
+setTimeout(()=>{if(!GLV.init())return;for(const k of['SUCK','TUN','HOLE'])GLV.draw(k,64,64,{uT:0,uC:[0.5,0.5],uH:0.1,uA:1,uW:1});for(const k of['ORB','BLAST','CARVE'])GLV.fx(k,64,64,{uT:0,uP0:[0.5,0.5],uPr:0.1},GRAIN||makeGrain(16))},1500); // 미리 한 번 그려 두면 첫 발동 때 안 끊김
 const sheet=$('sheet');
 $('bList').onclick=()=>sheet.classList.toggle('open');
 cv.addEventListener('pointerdown',()=>{audioInit();sheet.classList.remove('open')});
